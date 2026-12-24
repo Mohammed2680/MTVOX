@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.common.ByteFormatter
+import com.example.core.common.TimeFormatter
 import com.example.core.common.tr
 import com.example.domain.model.FirewallAction
 import com.example.domain.model.NetworkType
@@ -70,7 +71,6 @@ fun DashboardScreen(
     val topApps = remember(apps) {
         apps.filter { it.totalBytes > 0L }.sortedByDescending { it.totalBytes }.take(3)
     }
-    val timeFmt = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
 
     PullToRefreshBox(
         isRefreshing = dash.isSyncing,
@@ -111,7 +111,10 @@ fun DashboardScreen(
                     }
                     Text(
                         text = if (dash.lastSyncMs > 0L) {
-                            tr("آخر تحديث: ${timeFmt.format(Date(dash.lastSyncMs))}", "Updated: ${timeFmt.format(Date(dash.lastSyncMs))}")
+                            tr(
+                                "آخر تحديث: ${TimeFormatter.formatTime(dash.lastSyncMs)}",
+                                "Updated: ${TimeFormatter.formatTime(dash.lastSyncMs)}"
+                            )
                         } else {
                             tr("لم تُسجل مزامنة بعد", "Awaiting initial sync")
                         },

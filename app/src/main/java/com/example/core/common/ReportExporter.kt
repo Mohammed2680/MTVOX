@@ -40,13 +40,13 @@ object ReportExporter {
         sb.append('\uFEFF')
         sb.appendLine("NetShield Internet Usage Report")
         sb.appendLine("Period,${escapeCsv(bundle.periodLabel)}")
-        sb.appendLine("Generated At,${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(bundle.generatedAtMs))}")
+        sb.appendLine("Generated At,${TimeFormatter.formatReportDateTime(bundle.generatedAtMs)}")
         sb.appendLine("Real Data Available,${bundle.hasRealData}")
         sb.appendLine("Total Wi-Fi (Bytes),${bundle.totalWifiBytes}")
         sb.appendLine("Total Mobile (Bytes),${bundle.totalMobileBytes}")
         sb.appendLine("Total Foreground (Bytes),${bundle.totalForegroundBytes}")
         sb.appendLine("Total Background (Bytes),${bundle.totalBackgroundBytes}")
-        bundle.peakHour?.let { sb.appendLine("Peak Hour,${"%02d:00".format(it)}") }
+        bundle.peakHour?.let { sb.appendLine("Peak Hour,${TimeFormatter.formatHourMinute(it, 0)}") }
         sb.appendLine()
         sb.appendLine("Top Applications")
         sb.appendLine("App Name,Package,UID,Wi-Fi Bytes,Mobile Bytes,Download Bytes,Upload Bytes,Foreground Bytes,Background Bytes,Total Bytes,Source")
@@ -109,7 +109,7 @@ object ReportExporter {
                 color = mint
                 textSize = 12f
             }
-            val dateStr = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(bundle.generatedAtMs))
+            val dateStr = TimeFormatter.formatReportDateTime(bundle.generatedAtMs)
             canvas.drawText("Internet Usage Report  |  ${bundle.periodLabel}  |  $dateStr", 36f, 70f, subtitlePaint)
 
             val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

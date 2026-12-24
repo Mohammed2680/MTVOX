@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.common.ByteFormatter
+import com.example.core.common.TimeFormatter
 import com.example.core.common.tr
 import com.example.domain.model.*
 import com.example.feature.firewall.ScheduleRuleDialog
@@ -53,8 +54,6 @@ fun AppUsageScreen(
     var sortOption by remember { mutableStateOf(AppSortOption.TOTAL_DESC) }
     var showOnlyAnomalies by remember { mutableStateOf(false) }
     var showSystemApps by remember { mutableStateOf(true) }
-
-    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.US) }
 
     val filteredApps = remember(allApps, query, filterNet, sortOption, showOnlyAnomalies, showSystemApps) {
         allApps
@@ -106,7 +105,7 @@ fun AppUsageScreen(
                 }
                 append(tr("${filteredApps.size} تطبيق • $periodText", "${filteredApps.size} apps • $periodText"))
                 if (prefs.lastSyncTimestampMs > 0L) {
-                    append(" • ${timeFmt.format(Date(prefs.lastSyncTimestampMs))}")
+                    append(" • ${TimeFormatter.formatTime(prefs.lastSyncTimestampMs)}")
                 }
             },
             style = MaterialTheme.typography.bodySmall,
@@ -471,12 +470,7 @@ fun AppDetailsScreen(
             // Direct Firewall Controls
             item {
                 val scheduleLabel = existingRule?.takeIf { it.scheduleEnabled }?.let { r ->
-                    "%02d:%02d–%02d:%02d".format(
-                        r.scheduleStartMinutes / 60,
-                        r.scheduleStartMinutes % 60,
-                        r.scheduleEndMinutes / 60,
-                        r.scheduleEndMinutes % 60
-                    )
+                    TimeFormatter.formatRange(r.scheduleStartMinutes, r.scheduleEndMinutes)
                 }
                 MtvoxCard {
                     Row(

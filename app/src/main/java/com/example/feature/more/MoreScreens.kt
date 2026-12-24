@@ -35,6 +35,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.common.ByteFormatter
+import com.example.core.common.TimeFormatter
 import com.example.core.common.tr
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.ThemeMode
@@ -116,7 +117,6 @@ private fun MoreRow(icon: ImageVector, title: String, subtitle: String, onClick:
 fun NotificationsScreen(viewModel: MtvoxViewModel, onBack: () -> Unit) {
     BackHandler { onBack() }
     val alerts by viewModel.alerts.collectAsStateWithLifecycle()
-    val fmt = remember { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()) }
 
     Scaffold(
         topBar = {
@@ -166,7 +166,7 @@ fun NotificationsScreen(viewModel: MtvoxViewModel, onBack: () -> Unit) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(alert.title, style = MaterialTheme.typography.titleMedium, fontWeight = if (alert.isRead) FontWeight.Normal else FontWeight.Bold)
                                 Text(alert.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(fmt.format(Date(alert.triggeredAtMs)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                Text(TimeFormatter.formatDateTime(alert.triggeredAtMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                             }
                         }
                     }

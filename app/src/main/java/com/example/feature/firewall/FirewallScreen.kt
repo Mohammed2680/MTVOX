@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.common.TimeFormatter
 import com.example.core.common.tr
 import com.example.domain.model.AppUsageSummary
 import com.example.domain.model.FirewallAction
@@ -302,12 +303,7 @@ fun FirewallScreen(viewModel: MtvoxViewModel) {
                         app = app,
                         scheduleEnabled = ruleEntity?.scheduleEnabled == true,
                         scheduleLabel = ruleEntity?.let { r ->
-                            if (r.scheduleEnabled) "%02d:%02d–%02d:%02d".format(
-                                r.scheduleStartMinutes / 60,
-                                r.scheduleStartMinutes % 60,
-                                r.scheduleEndMinutes / 60,
-                                r.scheduleEndMinutes % 60
-                            ) else null
+                            if (r.scheduleEnabled) TimeFormatter.formatRange(r.scheduleStartMinutes, r.scheduleEndMinutes) else null
                         },
                         appsProvider = viewModel.appsProvider,
                         onSetAction = { action ->
@@ -495,7 +491,7 @@ internal fun ScheduleRuleDialog(
                     Text(tr("من الساعة", "Start Hour"))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { startHour = (startHour + 23) % 24 }) { Icon(Icons.Rounded.Remove, null) }
-                        Text("%02d:00".format(startHour), fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold)
+                        Text(TimeFormatter.formatHourMinute(startHour, 0), fontWeight = FontWeight.Bold)
                         IconButton(onClick = { startHour = (startHour + 1) % 24 }) { Icon(Icons.Rounded.Add, null) }
                     }
                 }
@@ -507,12 +503,12 @@ internal fun ScheduleRuleDialog(
                     Text(tr("إلى الساعة", "End Hour"))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { endHour = (endHour + 23) % 24 }) { Icon(Icons.Rounded.Remove, null) }
-                        Text("%02d:00".format(endHour), fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold)
+                        Text(TimeFormatter.formatHourMinute(endHour, 0), fontWeight = FontWeight.Bold)
                         IconButton(onClick = { endHour = (endHour + 1) % 24 }) { Icon(Icons.Rounded.Add, null) }
                     }
                 }
                 Text(
-                    tr("يدعم النوافذ الليلية تلقائياً (مثلاً 22:00 إلى 07:00).", "Overnight windows (e.g. 22:00 to 07:00) are handled automatically."),
+                    tr("يدعم النوافذ الليلية تلقائياً (مثلاً 10:00 م إلى 7:00 ص).", "Overnight windows (e.g. 10:00 PM to 7:00 AM) are handled automatically."),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

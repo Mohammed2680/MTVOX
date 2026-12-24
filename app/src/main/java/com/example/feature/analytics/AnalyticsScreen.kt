@@ -18,13 +18,16 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.common.ByteFormatter
+import com.example.core.common.TimeFormatter
 import com.example.core.common.tr
 import com.example.domain.model.NetworkType
 import com.example.ui.MtvoxViewModel
+import com.example.ui.components.AppIconImage
 import com.example.ui.components.MtvoxCard
 import com.example.ui.components.TelemetryNumber
 import com.example.ui.components.UsageStackedBarChart
@@ -206,6 +209,12 @@ fun AnalyticsScreen(
             // Real Peak Hours card (sourced strictly from NetworkStatsManager hourly buckets)
             item {
                 MtvoxCard {
+                    val hourlyDisplay = remember(hourly) {
+                        hourly.map { pt ->
+                            val hr = pt.label.toIntOrNull()
+                            if (hr != null) pt.copy(label = TimeFormatter.formatHourShort(hr)) else pt
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -213,9 +222,10 @@ fun AnalyticsScreen(
                     ) {
                         Text(tr("أوقات الذروة اليوم", "Today's Peak Hours"), style = MaterialTheme.typography.titleMedium)
                         peakHour?.let { hr ->
+                            val peakFormatted = TimeFormatter.formatHourMinute(hr, 0)
                             Surface(color = MtvoxThemeTokens.colors.successContainer, shape = RoundedCornerShape(99.dp)) {
                                 Text(
-                                    text = tr("الذروة: %02d:00".format(hr), "Peak: %02d:00".format(hr)),
+                                    text = tr("الذروة: $peakFormatted", "Peak: $peakFormatted"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MtvoxThemeTokens.colors.onSuccessContainer,
                                     fontWeight = FontWeight.Bold,
@@ -225,20 +235,19 @@ fun AnalyticsScreen(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    UsageStackedBarChart(points = hourly, filter = reportFilter)
+                    UsageStackedBarChart(points = hourlyDisplay, filter = reportFilter)
                 }
             }
 
             if (sessions.isNotEmpty()) {
                 item {
-                    val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()) }
                     MtvoxCard {
                         Text(tr("آخر جلسات الاتصال (${sessions.size})", "Recent Sessions (${sessions.size})"), style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(6.dp))
                         sessions.take(5).forEach { s ->
                             val status = if (s.endedAtMs == null) tr("نشطة", "Active") else tr("انتهت", "Ended")
                             Text(
-                                "• ${s.networkType} (${if (s.isMetered) tr("محدودة", "Metered") else tr("غير محدودة", "Unmetered")}) • ${fmt.format(java.util.Date(s.startedAtMs))} — $status",
+                                "• ${s.networkType} (${if (s.isMetered) tr("محدودة", "Metered") else tr("غير محدودة", "Unmetered")}) • ${TimeFormatter.formatDateTime(s.startedAtMs)} — $status",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -282,13 +291,30 @@ fun AnalyticsScreen(
             } else {
                 items(topApps, key = { it.packageName }) { app ->
                     MtvoxCard {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AppIconImage(
+                                packageName = app.packageName,
+                                appName = app.appName.ifBlank { app.packageName },
+                                appsProvider = viewModel.appsProvider,
+                                size = 40.dp
+                            )
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(app.appName, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "Wi-Fi ${ByteFormatter.format(app.wifiTotalBytes, 1)} • Mobile ${ByteFormatter.format(app.mobileTotalBytes, 1)}",
+                                    text = app.appName.ifBlank { app.packageName },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    "Wi-Fi ${ByteFormatter.format(app.wifiTotalBytes, 1)} • ${tr("البيانات", "Mobile")} ${ByteFormatter.format(app.mobileTotalBytes, 1)}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             TelemetryNumber(ByteFormatter.format(app.totalBytes, 1), fontSize = 14)

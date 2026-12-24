@@ -201,4 +201,29 @@ class MtvoxCoreUnitTest {
         assertEquals(v4, ordered.first())
         assertEquals(v6, ordered.last())
     }
+
+    @Test
+    fun timeFormatter_uses12HourArabicWithoutSecondsOrLeadingZero() {
+        val tf = com.example.core.common.TimeFormatter
+        val cal = java.util.Calendar.getInstance()
+
+        cal.set(2026, java.util.Calendar.DECEMBER, 24, 17, 26, 33)
+        assertEquals("5:26 م", tf.formatTime(cal.timeInMillis))
+
+        cal.set(2026, java.util.Calendar.DECEMBER, 24, 8, 30, 0)
+        assertEquals("8:30 ص", tf.formatTime(cal.timeInMillis))
+
+        cal.set(2026, java.util.Calendar.DECEMBER, 24, 0, 5, 12)
+        assertEquals("12:05 ص", tf.formatTime(cal.timeInMillis))
+
+        cal.set(2026, java.util.Calendar.DECEMBER, 24, 12, 0, 0)
+        assertEquals("12:00 م", tf.formatTime(cal.timeInMillis))
+
+        cal.set(2026, java.util.Calendar.DECEMBER, 24, 23, 59, 59)
+        assertEquals("11:59 م", tf.formatTime(cal.timeInMillis))
+
+        assertEquals("10:00 م – 7:00 ص", tf.formatRange(22 * 60, 7 * 60))
+        assertEquals("5 م", tf.formatHourShort(17))
+        assertEquals("8 ص", tf.formatHourShort(8))
+    }
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.common.ByteFormatter
+import com.example.core.common.TimeFormatter
 import com.example.core.common.tr
 import com.example.data.network.NetworkDiagnosticsClient
 import com.example.ui.MtvoxViewModel
@@ -47,7 +48,6 @@ fun NetworkToolsScreen(
     var showDataWarning by remember { mutableStateOf(false) }
 
     val isTestingSpeed = progress?.phase == "PING" || progress?.phase == "DOWNLOAD" || progress?.phase == "UPLOAD"
-    val fmt = remember { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()) }
     val haptics = LocalHapticFeedback.current
 
     Scaffold(
@@ -222,7 +222,7 @@ fun NetworkToolsScreen(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column {
                                 Text(
-                                    "${item.networkType} • ${fmt.format(Date(item.testedAtMs))}",
+                                    "${item.networkType} • ${TimeFormatter.formatDateTime(item.testedAtMs)}",
                                     style = MaterialTheme.typography.labelLarge
                                 )
                                 Text(
