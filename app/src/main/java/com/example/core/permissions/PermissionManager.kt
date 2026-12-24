@@ -116,6 +116,13 @@ class PermissionManager(private val context: Context) {
         }
     }
 
+    fun requestIgnoreBatteryOptimizationsIntent(newTask: Boolean = true): Intent {
+        return Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
+            if (newTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
     fun batterySettingsIntent(): Intent {
         return Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -150,10 +157,17 @@ class PermissionManager(private val context: Context) {
         appDetailsSettingsIntent()
     )
 
-    fun openBatterySafely(): Boolean = openWithFallbacks(
-        batterySettingsIntent(),
-        appDetailsSettingsIntent()
-    )
+    fun openBatterySafely(): Boolean {
+        val candidates = buildList {
+            if (!isIgnoringBatteryOptimizations()) {
+                add(requestIgnoreBatteryOptimizationsIntent(newTask = true))
+            }
+            add(appDetailsSettingsIntent())
+            add(batterySettingsIntent())
+            add(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        return openWithFallbacks(*candidates.toTypedArray())
+    }
 
     private fun openWithFallbacks(vararg intents: Intent): Boolean {
         for (intent in intents) {

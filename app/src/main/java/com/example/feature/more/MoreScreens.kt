@@ -227,6 +227,21 @@ fun PermissionsScreen(
         viewModel.refreshPermissions()
     }
 
+    val batteryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        viewModel.refreshPermissions()
+    }
+
+    fun launchBatteryExemption() {
+        try {
+            val intent = viewModel.permissionManager.requestIgnoreBatteryOptimizationsIntent(newTask = false)
+            batteryLauncher.launch(intent)
+        } catch (_: Throwable) {
+            viewModel.openBatterySettings()
+        }
+    }
+
     val grantedCount = listOf(
         perms.hasUsageAccess,
         perms.hasNotificationPermission,
@@ -248,7 +263,7 @@ fun PermissionsScreen(
                 val intent = viewModel.prepareVpnIntent()
                 if (intent != null) vpnLauncher.launch(intent)
             }
-            !perms.isIgnoringBatteryOptimizations -> viewModel.openBatterySettings()
+            !perms.isIgnoringBatteryOptimizations -> launchBatteryExemption()
         }
     }
 
@@ -422,8 +437,8 @@ fun PermissionsScreen(
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = tr(
-                                        "في أجهزة أندرويد 13 وما فوق (وخاصة التطبيقات المثبتة يدوياً) يمنع النظام تفعيل Usage Access مؤقتاً لأسباب أمنية، ولا يسمح لأي تطبيق بتجاوزه برمجياً. لفك المنع يدوياً:\n1. اضغط «فتح معلومات التطبيق» بالأسفل.\n2. اضغط القائمة (⋮) أعلى الشاشة ثم اختر «السماح بالإعدادات المقيّدة / Allow restricted settings».\n3. ارجع واضغط «فتح إعدادات الاستخدام» وفعّل MTVOX.\n4. أو اضغط «تخطي» للاستمرار بدون هذا الإذن.",
-                                        "On Android 13+ (especially sideloaded APKs), Android blocks Usage Access as a restricted setting and prohibits apps from bypassing it silently. To unlock it:\n1. Tap 'Open App Info' below.\n2. Tap the (⋮) menu in the top corner and choose 'Allow restricted settings'.\n3. Return and open Usage Access to enable MTVOX.\n4. Or tap 'Skip' to continue without it."
+                                        "عندما تظهر رسالة «تم منع التطبيق من الوصول / يتحكم فيه إعداد محظور»، فهذا قيد أمني من Android 13+ للتطبيقات المثبتة خارج Google Play ولا يستطيع أي تطبيق تجاوزه تلقائياً.\n\nلفتح الإذن:\n1. اضغط «إغلاق» على رسالة المنع ثم ارجع إلى MTVOX.\n2. اضغط «فتح معلومات التطبيق» بالأسفل.\n3. اضغط القائمة (⋮) أعلى الشاشة ثم اختر «السماح بالإعدادات المقيّدة / Allow restricted settings».\n4. ارجع واضغط «فتح إعدادات الاستخدام» وفعّل MTVOX.\n\nملاحظة: في بعض الهواتف يظل الخيار مخفياً إلا بعد محاولة تفعيل الاستخدام مرة واحدة أولاً. ويمكنك الضغط على «تخطي» ليعمل باقي التطبيق فوراً.",
+                                        "When Android shows 'Restricted setting / App was denied access', that is an Android 13+ security block for sideloaded APKs that no app can bypass automatically.\n\nTo unlock it:\n1. Tap 'Close' on the restriction popup and return to MTVOX.\n2. Tap 'Open App Info' below.\n3. Tap the (⋮) menu in the top corner and choose 'Allow restricted settings'.\n4. Return, open Usage Access, and enable MTVOX.\n\nTip: Some phones only show the (⋮) option after you tap Usage Access once. You can also tap 'Skip' to keep using the rest of the app immediately."
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ext.onWarningContainer
@@ -488,10 +503,15 @@ fun PermissionsScreen(
             item {
                 PermissionCard(
                     title = tr("استثناء تحسين البطارية", "Battery Optimization"),
-                    desc = tr("اختياري لتحسين استقرار المراقبة الدورية في الخلفية على أجهزة OEM.", "Optional for steadier background sync on aggressive OEM power-saving devices."),
+                    desc = tr(
+                        "اختياري لاستقرار المراقبة وجدار الحماية في الخلفية. لأن MTVOX قد لا يظهر في قائمة البطارية العامة، سيفتح لك الزر نافذة السماح المباشرة أو صفحة معلومات التطبيق حيث تجد «البطارية ← غير مقيّد».",
+                        "Optional for steadier background monitoring and firewall uptime. Since MTVOX may be hidden in the filtered global battery list, this opens the direct allow dialog or MTVOX's own App Info page where you can pick Battery -> Unrestricted."
+                    ),
                     granted = perms.isIgnoringBatteryOptimizations,
-                    buttonLabel = tr("ضبط", "Configure"),
-                    onAction = { viewModel.openBatterySettings() }
+                    buttonLabel = tr("السماح المباشر للبطارية", "Allow Directly"),
+                    onAction = { launchBatteryExemption() },
+                    secondaryLabel = tr("معلومات التطبيق (البطارية)", "App Info (Battery)"),
+                    onSecondaryAction = { viewModel.openAppInfoSettings() }
                 )
             }
         }
@@ -504,7 +524,9 @@ private fun PermissionCard(
     desc: String,
     granted: Boolean,
     buttonLabel: String,
-    onAction: () -> Unit
+    onAction: () -> Unit,
+    secondaryLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null
 ) {
     val ext = MtvoxThemeTokens.colors
     MtvoxCard {
@@ -526,7 +548,21 @@ private fun PermissionCard(
         Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!granted) {
             Spacer(Modifier.height(10.dp))
-            Button(onClick = onAction, modifier = Modifier.height(48.dp)) { Text(buttonLabel) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(onClick = onAction, modifier = Modifier.height(48.dp)) { Text(buttonLabel, maxLines = 1) }
+                if (secondaryLabel != null && onSecondaryAction != null) {
+                    OutlinedButton(
+                        onClick = onSecondaryAction,
+                        modifier = Modifier.height(48.dp)
+                    ) { Text(secondaryLabel, maxLines = 1) }
+                }
+            }
         }
     }
 }
