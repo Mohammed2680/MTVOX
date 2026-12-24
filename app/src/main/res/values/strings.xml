@@ -8,8 +8,8 @@
     <string name="firewall_notif_title">NetShield Firewall Active</string>
     <string name="firewall_notif_text">Filtering app traffic locally on-device. No external VPN server.</string>
     <string name="firewall_error_establish">Unable to start local VPN interface. Check if another VPN is active.</string>
-    <string name="alert_vpn_conflict_title">Firewall Paused — VPN Conflict</string>
-    <string name="alert_vpn_conflict_body">Another VPN app became active. Android allows only one active VPN service per user.</string>
+    <string name="alert_vpn_conflict_title">Firewall Stopped</string>
+    <string name="alert_vpn_conflict_body">Firewall was stopped in NetShield</string>
     <string name="alert_firewall_reboot_title">Firewall Ready to Resume</string>
     <string name="alert_firewall_reboot_body">Device restarted. Open NetShield if you want to resume the firewall.</string>
     <string name="alert_quota_title">%1$s reached %2$d%%</string>

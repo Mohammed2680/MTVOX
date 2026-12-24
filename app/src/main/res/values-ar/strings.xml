@@ -8,8 +8,8 @@
     <string name="firewall_notif_title">جدار الحماية NetShield نشط</string>
     <string name="firewall_notif_text">يتم التحكم باتصالات التطبيقات محلياً دون خادم VPN خارجي.</string>
     <string name="firewall_error_establish">تعذر تشغيل واجهة VPN المحلية. تحقق من عدم تشغيل تطبيق VPN آخر.</string>
-    <string name="alert_vpn_conflict_title">تم إيقاف جدار الحماية — تعارض VPN</string>
-    <string name="alert_vpn_conflict_body">تم تفعيل تطبيق VPN آخر. يسمح Android بخدمة VPN نشطة واحدة فقط لكل مستخدم.</string>
+    <string name="alert_vpn_conflict_title">تم إيقاف جدار الحماية</string>
+    <string name="alert_vpn_conflict_body">تم إيقاف جدار الحماية في NetShield</string>
     <string name="alert_firewall_reboot_title">جدار الحماية جاهز للاستئناف</string>
     <string name="alert_firewall_reboot_body">تمت إعادة تشغيل الجهاز. افتح NetShield لاستئناف جدار الحماية إذا لزم الأمر.</string>
     <string name="alert_quota_title">وصلت باقة %1$s إلى %2$d%%</string>
