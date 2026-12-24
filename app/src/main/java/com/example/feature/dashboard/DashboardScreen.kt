@@ -99,7 +99,7 @@ fun DashboardScreen(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "MTVOX",
+                            text = "NetShield",
                             style = MaterialTheme.typography.headlineLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -155,7 +155,7 @@ fun DashboardScreen(
                     title = tr("صلاحية إحصائيات الاستخدام مطلوبة", "Usage Access Required"),
                     subtitle = tr(
                         "لمعرفة استهلاك Wi-Fi وبيانات الهاتف والتطبيقات الحقيقي دون تقديرات، فعّل صلاحية Usage Access.",
-                        "Grant Usage Access so MTVOX can read real Wi-Fi, mobile, and per-app totals from Android."
+                        "Grant Usage Access so NetShield can read real Wi-Fi, mobile, and per-app totals from Android."
                     ),
                     buttonLabel = tr("منح الصلاحية الآن", "Grant Usage Access"),
                     onAction = onNavigateToPermissions,

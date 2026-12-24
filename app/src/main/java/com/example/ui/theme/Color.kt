@@ -2,7 +2,7 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Brand Palette — MTVOX
+// Brand Palette — NetShield
 val NavyPrimary = Color(0xFF0A2457)
 val NavyDeep = Color(0xFF061636)
 val NavyContainer = Color(0xFF163A7A)

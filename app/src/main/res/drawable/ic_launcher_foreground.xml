@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/mtvox_icon_fg_1798073764272"
+        android:drawable="@drawable/netshield_icon_fg_1798121424445"
         android:gravity="center" />
 </layer-list>

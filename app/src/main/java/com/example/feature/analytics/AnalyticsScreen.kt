@@ -67,7 +67,7 @@ fun AnalyticsScreen(
     val exceeded = remember(plans) { plans.filter { it.isExceeded } }
 
     val periodLabel = tr("آخر 30 يوماً", "Last 30 Days")
-    val shareTitle = tr("مشاركة تقرير MTVOX", "Share MTVOX Report")
+    val shareTitle = tr("مشاركة تقرير NetShield", "Share NetShield Report")
     val msgPdfReady = tr("جارٍ تجهيز تقرير PDF للمشاركة...", "Preparing PDF report to share...")
     val msgCsvReady = tr("جارٍ تجهيز ملف CSV للمشاركة...", "Preparing CSV report to share...")
     val msgExportFailed = tr("تعذّر تصدير التقرير أو مشاركته.", "Unable to export or share report.")

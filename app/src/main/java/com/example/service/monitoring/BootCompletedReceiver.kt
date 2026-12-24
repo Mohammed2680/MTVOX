@@ -62,7 +62,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
                     MtvoxDatabase.getInstance(appCtx).networkEventDao().insertEvent(
                         NetworkEventEntity(
                             eventType = if (action == Intent.ACTION_BOOT_COMPLETED) "DEVICE_REBOOT" else "APP_UPDATED",
-                            details = "Rescheduled MTVOX cleanly ($firewallNote) without losing historical records."
+                            details = "Rescheduled NetShield cleanly ($firewallNote) without losing historical records."
                         )
                     )
                 } catch (_: Throwable) {

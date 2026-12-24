@@ -437,8 +437,8 @@ fun PermissionsScreen(
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = tr(
-                                        "عندما تظهر رسالة «تم منع التطبيق من الوصول / يتحكم فيه إعداد محظور»، فهذا قيد أمني من Android 13+ للتطبيقات المثبتة خارج Google Play ولا يستطيع أي تطبيق تجاوزه تلقائياً.\n\nلفتح الإذن:\n1. اضغط «إغلاق» على رسالة المنع ثم ارجع إلى MTVOX.\n2. اضغط «فتح معلومات التطبيق» بالأسفل.\n3. اضغط القائمة (⋮) أعلى الشاشة ثم اختر «السماح بالإعدادات المقيّدة / Allow restricted settings».\n4. ارجع واضغط «فتح إعدادات الاستخدام» وفعّل MTVOX.\n\nملاحظة: في بعض الهواتف يظل الخيار مخفياً إلا بعد محاولة تفعيل الاستخدام مرة واحدة أولاً. ويمكنك الضغط على «تخطي» ليعمل باقي التطبيق فوراً.",
-                                        "When Android shows 'Restricted setting / App was denied access', that is an Android 13+ security block for sideloaded APKs that no app can bypass automatically.\n\nTo unlock it:\n1. Tap 'Close' on the restriction popup and return to MTVOX.\n2. Tap 'Open App Info' below.\n3. Tap the (⋮) menu in the top corner and choose 'Allow restricted settings'.\n4. Return, open Usage Access, and enable MTVOX.\n\nTip: Some phones only show the (⋮) option after you tap Usage Access once. You can also tap 'Skip' to keep using the rest of the app immediately."
+                                        "عندما تظهر رسالة «تم منع التطبيق من الوصول / يتحكم فيه إعداد محظور»، فهذا قيد أمني من Android 13+ للتطبيقات المثبتة خارج Google Play ولا يستطيع أي تطبيق تجاوزه تلقائياً.\n\nلفتح الإذن:\n1. اضغط «إغلاق» على رسالة المنع ثم ارجع إلى NetShield.\n2. اضغط «فتح معلومات التطبيق» بالأسفل.\n3. اضغط القائمة (⋮) أعلى الشاشة ثم اختر «السماح بالإعدادات المقيّدة / Allow restricted settings».\n4. ارجع واضغط «فتح إعدادات الاستخدام» وفعّل NetShield.\n\nملاحظة: في بعض الهواتف يظل الخيار مخفياً إلا بعد محاولة تفعيل الاستخدام مرة واحدة أولاً. ويمكنك الضغط على «تخطي» ليعمل باقي التطبيق فوراً.",
+                                        "When Android shows 'Restricted setting / App was denied access', that is an Android 13+ security block for sideloaded APKs that no app can bypass automatically.\n\nTo unlock it:\n1. Tap 'Close' on the restriction popup and return to NetShield.\n2. Tap 'Open App Info' below.\n3. Tap the (⋮) menu in the top corner and choose 'Allow restricted settings'.\n4. Return, open Usage Access, and enable NetShield.\n\nTip: Some phones only show the (⋮) option after you tap Usage Access once. You can also tap 'Skip' to keep using the rest of the app immediately."
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ext.onWarningContainer
@@ -504,8 +504,8 @@ fun PermissionsScreen(
                 PermissionCard(
                     title = tr("استثناء تحسين البطارية", "Battery Optimization"),
                     desc = tr(
-                        "اختياري لاستقرار المراقبة وجدار الحماية في الخلفية. لأن MTVOX قد لا يظهر في قائمة البطارية العامة، سيفتح لك الزر نافذة السماح المباشرة أو صفحة معلومات التطبيق حيث تجد «البطارية ← غير مقيّد».",
-                        "Optional for steadier background monitoring and firewall uptime. Since MTVOX may be hidden in the filtered global battery list, this opens the direct allow dialog or MTVOX's own App Info page where you can pick Battery -> Unrestricted."
+                        "اختياري لاستقرار المراقبة وجدار الحماية في الخلفية. لأن NetShield قد لا يظهر في قائمة البطارية العامة، سيفتح لك الزر نافذة السماح المباشرة أو صفحة معلومات التطبيق حيث تجد «البطارية ← غير مقيّد».",
+                        "Optional for steadier background monitoring and firewall uptime. Since NetShield may be hidden in the filtered global battery list, this opens the direct allow dialog or NetShield's own App Info page where you can pick Battery -> Unrestricted."
                     ),
                     granted = perms.isIgnoringBatteryOptimizations,
                     buttonLabel = tr("السماح المباشر للبطارية", "Allow Directly"),
@@ -811,13 +811,13 @@ fun SettingsScreen(viewModel: MtvoxViewModel, onBack: () -> Unit) {
                         AlertDialog(
                             onDismissRequest = { showPrivacy = false },
                             icon = { Icon(Icons.Rounded.VerifiedUser, null, tint = MaterialTheme.colorScheme.primary) },
-                            title = { Text(tr("سياسة الخصوصية — MTVOX", "Privacy Policy — MTVOX")) },
+                            title = { Text(tr("سياسة الخصوصية — NetShield", "Privacy Policy — NetShield")) },
                             text = {
                                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                                     Text(
                                         tr(
                                             "1. المعالجة المحلية فقط: تُحفظ جميع إحصائيات استهلاك الإنترنت، الباقات، التنبيهات، وقواعد جدار الحماية داخل قاعدة بيانات محلية على جهازك فقط.\n\n2. لا خوادم خارجية: لا يرسل التطبيق قائمة تطبيقاتك أو سجل التصفح أو كلمات المرور إلى أي خادم خارجي، ولا يستخدم حساب مستخدم أو تتبع إعلاني.\n\n3. جدار الحماية: يستخدم التطبيق Android VpnService فقط لعزل التطبيقات التي تختار حظرها داخل الجهاز، دون توجيه حركة الإنترنت إلى خادم VPN خارجي.\n\n4. تحكم المستخدم: يمكنك مسح السجل المحلي في أي وقت، أو إزالة صلاحية Usage Access أو VPN من إعدادات Android.",
-                                            "1. On-device processing only: All usage statistics, plans, alerts, and firewall rules are stored strictly in a local SQLite/Room database on your device.\n\n2. Zero external servers: MTVOX never uploads your installed app list, browsing content, or credentials, and uses no accounts or ad tracking.\n\n3. Firewall VPN: Android VpnService is used strictly on-device to drop traffic for blocked apps without forwarding traffic to any remote VPN server.\n\n4. User control: You can clear local history anytime or revoke Usage Access / VPN consent from Android Settings."
+                                            "1. On-device processing only: All usage statistics, plans, alerts, and firewall rules are stored strictly in a local SQLite/Room database on your device.\n\n2. Zero external servers: NetShield never uploads your installed app list, browsing content, or credentials, and uses no accounts or ad tracking.\n\n3. Firewall VPN: Android VpnService is used strictly on-device to drop traffic for blocked apps without forwarding traffic to any remote VPN server.\n\n4. User control: You can clear local history anytime or revoke Usage Access / VPN consent from Android Settings."
                                         ),
                                         style = MaterialTheme.typography.bodySmall
                                     )

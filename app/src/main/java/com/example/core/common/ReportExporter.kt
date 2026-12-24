@@ -34,11 +34,11 @@ object ReportExporter {
     fun exportCsv(context: Context, bundle: AnalyticsReportBundle): File {
         val dir = ensureReportsDir(context)
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(bundle.generatedAtMs))
-        val file = File(dir, "mtvox_report_$stamp.csv")
+        val file = File(dir, "netshield_report_$stamp.csv")
         val sb = StringBuilder()
         // UTF-8 BOM so Microsoft Excel displays Arabic app names properly
         sb.append('\uFEFF')
-        sb.appendLine("MTVOX Internet Usage Report")
+        sb.appendLine("NetShield Internet Usage Report")
         sb.appendLine("Period,${escapeCsv(bundle.periodLabel)}")
         sb.appendLine("Generated At,${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(bundle.generatedAtMs))}")
         sb.appendLine("Real Data Available,${bundle.hasRealData}")
@@ -80,7 +80,7 @@ object ReportExporter {
     fun exportPdf(context: Context, bundle: AnalyticsReportBundle): File {
         val dir = ensureReportsDir(context)
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(bundle.generatedAtMs))
-        val file = File(dir, "mtvox_report_$stamp.pdf")
+        val file = File(dir, "netshield_report_$stamp.pdf")
 
         val doc = PdfDocument()
         try {
@@ -103,7 +103,7 @@ object ReportExporter {
                 textSize = 24f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
-            canvas.drawText("MTVOX", 36f, 46f, titlePaint)
+            canvas.drawText("NetShield", 36f, 46f, titlePaint)
 
             val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = mint
@@ -194,7 +194,7 @@ object ReportExporter {
             val footerY = 812f
             canvas.drawLine(36f, footerY - 12f, 559f, footerY - 12f, linePaint)
             canvas.drawText(
-                "MTVOX Local-First Report • Data sourced strictly from device storage & Android system APIs.",
+                "NetShield Local-First Report • Data sourced strictly from device storage & Android system APIs.",
                 36f,
                 footerY,
                 mutedPaint

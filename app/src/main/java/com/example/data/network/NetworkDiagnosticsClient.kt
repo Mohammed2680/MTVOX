@@ -386,7 +386,7 @@ class NetworkDiagnosticsClient {
 
     companion object {
         const val ESTIMATED_TEST_MB = 2.5
-        private const val USER_AGENT = "Mozilla/5.0 (Linux; Android) MTVOX/1.0"
+        private const val USER_AGENT = "Mozilla/5.0 (Linux; Android) NetShield/1.0"
 
         internal fun sanitizeHost(raw: String): String {
             return raw.trim()

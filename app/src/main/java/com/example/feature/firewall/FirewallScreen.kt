@@ -340,8 +340,8 @@ fun FirewallScreen(viewModel: MtvoxViewModel) {
             text = {
                 Text(
                     tr(
-                        "يستخدم MTVOX واجهة Android VpnService محلياً بالكامل داخل جهازك لتطبيق قواعد حظر الإنترنت لكل تطبيق.\n\n• لا يتم إرسال أي بيانات أو حركة تصفح إلى خادم خارجي.\n• يتم عزل التطبيقات المحظورة فقط، بينما تعمل التطبيقات المسموحة بسرعة الشبكة الأصلية.\n• يسمح Android بخدمة VPN نشطة واحدة لكل مستخدم.",
-                        "MTVOX uses Android's VpnService strictly on-device to enforce per-app firewall rules.\n\n• Zero traffic or browsing data is sent to any external server.\n• Only blocked apps enter the local sinkhole; allowed apps bypass it at full native speed.\n• Android allows only one active VPN service per user."
+                        "يستخدم NetShield واجهة Android VpnService محلياً بالكامل داخل جهازك لتطبيق قواعد حظر الإنترنت لكل تطبيق.\n\n• لا يتم إرسال أي بيانات أو حركة تصفح إلى خادم خارجي.\n• يتم عزل التطبيقات المحظورة فقط، بينما تعمل التطبيقات المسموحة بسرعة الشبكة الأصلية.\n• يسمح Android بخدمة VPN نشطة واحدة لكل مستخدم.",
+                        "NetShield uses Android's VpnService strictly on-device to enforce per-app firewall rules.\n\n• Zero traffic or browsing data is sent to any external server.\n• Only blocked apps enter the local sinkhole; allowed apps bypass it at full native speed.\n• Android allows only one active VPN service per user."
                     ),
                     style = MaterialTheme.typography.bodyMedium
                 )

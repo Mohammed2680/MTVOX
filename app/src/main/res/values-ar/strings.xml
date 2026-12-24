@@ -1,18 +1,17 @@
 <resources>
-    <string name="app_name">MTVOX</string>
-    <string name="brand_tagline">مدير استهلاك الإنترنت المتقدم</string>
+    <string name="app_name">NetShield</string>
 
     <!-- Notifications -->
     <string name="notif_channel_alerts">تنبيهات الباقة والاستهلاك</string>
     <string name="notif_channel_service">خدمة جدار الحماية</string>
     <string name="notif_channel_network">أحداث الشبكة</string>
-    <string name="firewall_notif_title">جدار الحماية MTVOX نشط</string>
+    <string name="firewall_notif_title">جدار الحماية NetShield نشط</string>
     <string name="firewall_notif_text">يتم التحكم باتصالات التطبيقات محلياً دون خادم VPN خارجي.</string>
     <string name="firewall_error_establish">تعذر تشغيل واجهة VPN المحلية. تحقق من عدم تشغيل تطبيق VPN آخر.</string>
     <string name="alert_vpn_conflict_title">تم إيقاف جدار الحماية — تعارض VPN</string>
     <string name="alert_vpn_conflict_body">تم تفعيل تطبيق VPN آخر. يسمح Android بخدمة VPN نشطة واحدة فقط لكل مستخدم.</string>
     <string name="alert_firewall_reboot_title">جدار الحماية جاهز للاستئناف</string>
-    <string name="alert_firewall_reboot_body">تمت إعادة تشغيل الجهاز. افتح MTVOX لاستئناف جدار الحماية إذا لزم الأمر.</string>
+    <string name="alert_firewall_reboot_body">تمت إعادة تشغيل الجهاز. افتح NetShield لاستئناف جدار الحماية إذا لزم الأمر.</string>
     <string name="alert_quota_title">وصلت باقة %1$s إلى %2$d%%</string>
     <string name="alert_quota_body">تم استهلاك %1$s من أصل %2$s في الدورة الحالية.</string>
     <string name="alert_daily_title">تجاوز الحد اليومي للبيانات</string>

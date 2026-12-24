@@ -201,7 +201,7 @@ class MtvoxVpnService : VpnService() {
             vpnInterface = null
 
             val builder = Builder()
-                .setSession("MTVOX Local Firewall")
+                .setSession("NetShield Firewall")
                 .setMtu(1500)
                 .addAddress(SINKHOLE_IPV4_CLIENT, 30)
                 .addAddress(SINKHOLE_IPV6_CLIENT, 128)
@@ -485,9 +485,9 @@ class MtvoxVpnService : VpnService() {
     }
 
     companion object {
-        const val ACTION_START = "com.aistudio.mtvox.dataguard.FIREWALL_START"
-        const val ACTION_STOP = "com.aistudio.mtvox.dataguard.FIREWALL_STOP"
-        const val ACTION_RELOAD = "com.aistudio.mtvox.dataguard.FIREWALL_RELOAD"
+        const val ACTION_START = "com.netshield.dataguard.FIREWALL_START"
+        const val ACTION_STOP = "com.netshield.dataguard.FIREWALL_STOP"
+        const val ACTION_RELOAD = "com.netshield.dataguard.FIREWALL_RELOAD"
         private const val NOTIFICATION_ID = 4101
 
         private const val SINKHOLE_IPV4_CLIENT = "10.215.173.1"

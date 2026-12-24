@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "MTVOX"
+rootProject.name = "NetShield"
 
 include(":app")

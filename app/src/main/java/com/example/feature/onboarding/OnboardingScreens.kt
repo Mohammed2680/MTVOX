@@ -59,25 +59,19 @@ fun SplashScreen(onFinished: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Image(
-                painter = painterResource(id = R.drawable.mtvox_icon_fg_1798073764272),
-                contentDescription = "MTVOX",
+                painter = painterResource(id = R.drawable.netshield_icon_fg_1798121424445),
+                contentDescription = "NetShield",
                 modifier = Modifier
                     .size(104.dp)
                     .clip(RoundedCornerShape(26.dp))
             )
             Spacer(Modifier.height(18.dp))
             Text(
-                text = "MTVOX",
+                text = "NetShield",
                 color = Color.White,
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = tr("مدير استهلاك الإنترنت المتقدم", "Advanced Internet Usage Manager"),
-                color = MintAccent,
-                style = MaterialTheme.typography.bodyMedium
             )
         }
     }

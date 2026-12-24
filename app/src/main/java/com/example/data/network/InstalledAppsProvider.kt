@@ -31,7 +31,7 @@ class InstalledAppsProvider(private val context: Context) {
             uniquePackages[ai.packageName] = ai
         }
 
-        // Ensure MTVOX itself is visible for reference
+        // Ensure NetShield itself is visible for reference
         try {
             uniquePackages.putIfAbsent(context.packageName, context.applicationInfo)
         } catch (_: Throwable) {
