@@ -87,30 +87,33 @@ class NetworkStatsCollector(
 
                 try {
                     val summary = nsm.querySummary(legacyType, null, startMs, endMs)
-                    val bucket = NetworkStats.Bucket()
-                    while (summary.hasNextBucket()) {
-                        summary.getNextBucket(bucket)
-                        val uid = bucket.uid
-                        if (uid < 0) continue
-                        val rx = bucket.rxBytes.coerceAtLeast(0L)
-                        val tx = bucket.txBytes.coerceAtLeast(0L)
-                        if (rx == 0L && tx == 0L) continue
+                    try {
+                        val bucket = NetworkStats.Bucket()
+                        while (summary.hasNextBucket()) {
+                            summary.getNextBucket(bucket)
+                            val uid = bucket.uid
+                            if (uid < 0) continue
+                            val rx = bucket.rxBytes.coerceAtLeast(0L)
+                            val tx = bucket.txBytes.coerceAtLeast(0L)
+                            if (rx == 0L && tx == 0L) continue
 
-                        perUidRx[uid] = (perUidRx[uid] ?: 0L) + rx
-                        perUidTx[uid] = (perUidTx[uid] ?: 0L) + tx
+                            perUidRx[uid] = (perUidRx[uid] ?: 0L) + rx
+                            perUidTx[uid] = (perUidTx[uid] ?: 0L) + tx
 
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                            when (bucket.state) {
-                                NetworkStats.Bucket.STATE_FOREGROUND -> {
-                                    perUidFg[uid] = (perUidFg[uid] ?: 0L) + rx + tx
-                                }
-                                NetworkStats.Bucket.STATE_DEFAULT -> {
-                                    perUidBg[uid] = (perUidBg[uid] ?: 0L) + rx + tx
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                                when (bucket.state) {
+                                    NetworkStats.Bucket.STATE_FOREGROUND -> {
+                                        perUidFg[uid] = (perUidFg[uid] ?: 0L) + rx + tx
+                                    }
+                                    NetworkStats.Bucket.STATE_DEFAULT -> {
+                                        perUidBg[uid] = (perUidBg[uid] ?: 0L) + rx + tx
+                                    }
                                 }
                             }
                         }
+                    } finally {
+                        summary.close()
                     }
-                    summary.close()
                 } catch (_: SecurityException) {
                     return CollectedUsageBatch(
                         permissionGranted = false,

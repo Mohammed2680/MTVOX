@@ -1,6 +1,7 @@
 package com.example.data.network
 
 import android.net.TrafficStats
+import android.os.SystemClock
 import com.example.domain.model.LiveSpeedSnapshot
 import com.example.domain.model.NetworkStatusSummary
 
@@ -12,10 +13,11 @@ class TrafficStatsSampler {
 
     private var prevRx: Long = -1L
     private var prevTx: Long = -1L
-    private var prevTimeMs: Long = 0L
+    private var prevElapsedMs: Long = 0L
 
     fun sample(status: NetworkStatusSummary): LiveSpeedSnapshot {
-        val now = System.currentTimeMillis()
+        val wallNow = System.currentTimeMillis()
+        val elapsedNow = SystemClock.elapsedRealtime()
         val rawRx = TrafficStats.getTotalRxBytes()
         val rawTx = TrafficStats.getTotalTxBytes()
 
@@ -27,15 +29,15 @@ class TrafficStatsSampler {
                 isConnected = status.isConnected,
                 isVpnActive = status.isVpnActive,
                 isForeignVpnActive = status.isForeignVpnActive,
-                sampledAtMs = now
+                sampledAtMs = wallNow
             )
         }
 
-        val elapsedMs = (now - prevTimeMs).coerceAtLeast(1L)
+        val elapsedMs = (elapsedNow - prevElapsedMs).coerceAtLeast(1L)
         val rxPerSec: Long
         val txPerSec: Long
 
-        if (prevRx < 0L || prevTx < 0L || prevTimeMs == 0L || rawRx < prevRx || rawTx < prevTx) {
+        if (prevRx < 0L || prevTx < 0L || prevElapsedMs == 0L || rawRx < prevRx || rawTx < prevTx || elapsedNow <= prevElapsedMs) {
             // First sample or counter reset after reboot
             rxPerSec = 0L
             txPerSec = 0L
@@ -48,7 +50,7 @@ class TrafficStatsSampler {
 
         prevRx = rawRx
         prevTx = rawTx
-        prevTimeMs = now
+        prevElapsedMs = elapsedNow
 
         return LiveSpeedSnapshot(
             downloadBytesPerSec = rxPerSec,
@@ -57,7 +59,7 @@ class TrafficStatsSampler {
             isConnected = status.isConnected,
             isVpnActive = status.isVpnActive,
             isForeignVpnActive = status.isForeignVpnActive,
-            sampledAtMs = now
+            sampledAtMs = wallNow
         )
     }
 

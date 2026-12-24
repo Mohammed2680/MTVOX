@@ -13,11 +13,13 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import java.util.concurrent.atomic.AtomicInteger
 
 object AlertNotifier {
     const val CHANNEL_ALERTS = "mtvox_quota_alerts"
     const val CHANNEL_SERVICE = "mtvox_firewall_service"
     const val CHANNEL_NETWORK = "mtvox_network_events"
+    private val notificationSeq = AtomicInteger(1000)
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -45,7 +47,7 @@ object AlertNotifier {
         title: String,
         message: String,
         channelId: String = CHANNEL_ALERTS,
-        notificationId: Int = (System.currentTimeMillis() and 0x7FFF).toInt()
+        notificationId: Int = notificationSeq.getAndIncrement()
     ) {
         ensureChannels(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -61,7 +63,7 @@ object AlertNotifier {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val notif = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_mtvox)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))

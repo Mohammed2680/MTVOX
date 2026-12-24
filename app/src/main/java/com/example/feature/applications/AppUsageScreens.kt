@@ -353,7 +353,9 @@ fun AppDetailsScreen(
     val apps by viewModel.appSummaries.collectAsStateWithLifecycle()
     val rules by viewModel.firewallRules.collectAsStateWithLifecycle()
     val perms by viewModel.permissionStatus.collectAsStateWithLifecycle()
-    val dailyHistory by viewModel.observeAppDailyHistory(packageName).collectAsStateWithLifecycle(emptyList())
+    val selectedDays by viewModel.selectedAppDays.collectAsStateWithLifecycle()
+    val dailyHistoryFlow = remember(packageName) { viewModel.observeAppDailyHistory(packageName) }
+    val dailyHistory by dailyHistoryFlow.collectAsStateWithLifecycle(emptyList())
     val app = apps.firstOrNull { it.packageName == packageName }
     val existingRule = remember(rules, packageName) { rules.firstOrNull { it.packageName == packageName } }
     var showScheduleDialog by remember { mutableStateOf(false) }
@@ -437,7 +439,10 @@ fun AppDetailsScreen(
             // Metrics Grid
             item {
                 MtvoxCard {
-                    Text(tr("ملخص الاستهلاك (30 يوماً)", "Usage Breakdown (30d)"), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        tr("ملخص الاستهلاك ($selectedDays يوماً)", "Usage Breakdown (${selectedDays}d)"),
+                        style = MaterialTheme.typography.titleMedium
+                    )
                     Spacer(Modifier.height(10.dp))
                     val show = perms.hasUsageAccess && app.statsAvailable
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

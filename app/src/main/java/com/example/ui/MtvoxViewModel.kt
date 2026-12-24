@@ -21,10 +21,12 @@ import com.example.data.repository.SyncResult
 import com.example.domain.model.*
 import com.example.service.firewall.MtvoxVpnService
 import com.example.service.monitoring.UsageSyncWorker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -55,7 +57,11 @@ class MtvoxViewModel(application: Application) : AndroidViewModel(application) {
     val appsProvider = container.appsProvider
     val permissionManager = container.permissionManager
 
+    private val _prefsLoaded = MutableStateFlow(false)
+    val prefsLoaded: StateFlow<Boolean> = _prefsLoaded.asStateFlow()
+
     val userPreferences: StateFlow<UserPreferences> = container.preferences.preferencesFlow
+        .onEach { _prefsLoaded.value = true }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserPreferences())
 
     private val _permissionStatus = MutableStateFlow(permissionManager.getStatus())
@@ -208,25 +214,34 @@ class MtvoxViewModel(application: Application) : AndroidViewModel(application) {
     private fun startLiveSpeedSampler() {
         viewModelScope.launch {
             while (isActive) {
-                val status = container.connectivityMonitor.currentStatus()
-                val snapshot = container.trafficSampler.sample(status)
-                _liveSpeed.value = snapshot
-                _speedHistory.update { prev ->
-                    (prev + snapshot.downloadBytesPerSec).takeLast(20)
+                if (_liveSpeed.subscriptionCount.value > 0) {
+                    val snapshot = withContext(Dispatchers.IO) {
+                        val status = container.connectivityMonitor.currentStatus()
+                        container.trafficSampler.sample(status)
+                    }
+                    _liveSpeed.value = snapshot
+                    _speedHistory.update { prev ->
+                        (prev + snapshot.downloadBytesPerSec).takeLast(20)
+                    }
+                    delay(1500L)
+                } else {
+                    delay(2500L)
                 }
-                delay(1500L)
             }
         }
     }
 
     private fun observeNetworkTransitions() {
         var prevNetwork: NetworkType? = null
+        var prevVpnState: Boolean? = null
+        var prevConnected: Boolean? = null
         var activeSessionId: Long? = null
         viewModelScope.launch {
             networkStatus.collect { status ->
                 val now = System.currentTimeMillis()
                 val prev = prevNetwork
-                if (prev == null || prev != status.activeNetwork) {
+                val networkChanged = prev == null || prev != status.activeNetwork
+                if (networkChanged) {
                     activeSessionId?.let { id ->
                         container.database.networkEventDao().closeSession(id, now)
                     }
@@ -252,8 +267,12 @@ class MtvoxViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     container.alertEvaluator.emitNetworkTransitionAlert(prev, status.activeNetwork)
                 }
+                if (networkChanged || prevVpnState != status.isVpnActive || prevConnected != status.isConnected) {
+                    _permissionStatus.value = withContext(Dispatchers.IO) { permissionManager.getStatus() }
+                }
                 prevNetwork = status.activeNetwork
-                _permissionStatus.value = permissionManager.getStatus()
+                prevVpnState = status.isVpnActive
+                prevConnected = status.isConnected
             }
         }
     }
@@ -298,6 +317,10 @@ class MtvoxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun completeOnboarding() {
         viewModelScope.launch { container.preferences.setOnboardingCompleted(true) }
+    }
+
+    fun completePermissionSetup() {
+        viewModelScope.launch { container.preferences.setPermissionSetupCompleted(true) }
     }
 
     fun setDailyAlertLimitBytes(bytes: Long) {
@@ -461,19 +484,39 @@ class MtvoxViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun exportAndSharePdf(periodLabel: String, chooserTitle: String) {
+    fun exportAndSharePdf(
+        periodLabel: String,
+        chooserTitle: String,
+        onError: (() -> Unit)? = null
+    ) {
         viewModelScope.launch {
             val ctx = getApplication<Application>()
-            val file = ReportExporter.exportPdf(ctx, buildReportBundle(periodLabel))
-            ReportExporter.shareFile(ctx, file, "application/pdf", chooserTitle)
+            val ok = try {
+                val bundle = buildReportBundle(periodLabel)
+                val file = withContext(Dispatchers.IO) { ReportExporter.exportPdf(ctx, bundle) }
+                ReportExporter.shareFile(ctx, file, "application/pdf", chooserTitle)
+            } catch (_: Throwable) {
+                false
+            }
+            if (!ok) onError?.invoke()
         }
     }
 
-    fun exportAndShareCsv(periodLabel: String, chooserTitle: String) {
+    fun exportAndShareCsv(
+        periodLabel: String,
+        chooserTitle: String,
+        onError: (() -> Unit)? = null
+    ) {
         viewModelScope.launch {
             val ctx = getApplication<Application>()
-            val file = ReportExporter.exportCsv(ctx, buildReportBundle(periodLabel))
-            ReportExporter.shareFile(ctx, file, "text/csv", chooserTitle)
+            val ok = try {
+                val bundle = buildReportBundle(periodLabel)
+                val file = withContext(Dispatchers.IO) { ReportExporter.exportCsv(ctx, bundle) }
+                ReportExporter.shareFile(ctx, file, "text/csv", chooserTitle)
+            } catch (_: Throwable) {
+                false
+            }
+            if (!ok) onError?.invoke()
         }
     }
 
@@ -481,26 +524,13 @@ class MtvoxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { container.usageRepository.clearUsageHistory() }
     }
 
-    fun openUsageAccessSettings() {
-        try {
-            getApplication<Application>().startActivity(permissionManager.usageAccessSettingsIntent())
-        } catch (_: Throwable) {
-        }
-    }
+    fun openUsageAccessSettings(): Boolean = permissionManager.openUsageAccessSafely()
 
-    fun openNotificationSettings() {
-        try {
-            getApplication<Application>().startActivity(permissionManager.notificationSettingsIntent())
-        } catch (_: Throwable) {
-        }
-    }
+    fun openAppInfoSettings(): Boolean = permissionManager.openAppDetailsSafely()
 
-    fun openBatterySettings() {
-        try {
-            getApplication<Application>().startActivity(permissionManager.batterySettingsIntent())
-        } catch (_: Throwable) {
-        }
-    }
+    fun openNotificationSettings(): Boolean = permissionManager.openNotificationSafely()
+
+    fun openBatterySettings(): Boolean = permissionManager.openBatterySafely()
 
     fun prepareVpnIntent(): Intent? = android.net.VpnService.prepare(getApplication())
 

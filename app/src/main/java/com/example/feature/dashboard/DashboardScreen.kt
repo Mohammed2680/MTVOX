@@ -236,22 +236,23 @@ fun DashboardScreen(
                         lineColor = MintAccent
                     )
                     Spacer(Modifier.height(12.dp))
+                    val showStats = perms.hasUsageAccess || dash.hasRealData
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        MiniSummary("Wi-Fi", if (perms.hasUsageAccess) ByteFormatter.format(dash.todayWifiBytes, 1) else "—")
-                        MiniSummary(tr("البيانات", "Mobile"), if (perms.hasUsageAccess) ByteFormatter.format(dash.todayMobileBytes, 1) else "—")
+                        MiniSummary("Wi-Fi", if (showStats) ByteFormatter.format(dash.todayWifiBytes, 1) else "—")
+                        MiniSummary(tr("البيانات", "Mobile"), if (showStats) ByteFormatter.format(dash.todayMobileBytes, 1) else "—")
                         MiniSummary(
                             tr("الأسبوع", "Week"),
-                            if (perms.hasUsageAccess) ByteFormatter.format(dash.weekTotalBytes, 1) else "—"
+                            if (showStats) ByteFormatter.format(dash.weekTotalBytes, 1) else "—"
                         )
                         MiniSummary(
                             tr("الشهر", "Month"),
-                            if (perms.hasUsageAccess) ByteFormatter.format(dash.monthTotalBytes, 1) else "—"
+                            if (showStats) ByteFormatter.format(dash.monthTotalBytes, 1) else "—"
                         )
                     }
-                    if (perms.hasUsageAccess && dash.todayTotalBytes > 0L) {
+                    if (showStats && dash.todayTotalBytes > 0L) {
                         Spacer(Modifier.height(10.dp))
                         WifiMobileSplitBar(
                             wifiBytes = dash.todayWifiBytes,

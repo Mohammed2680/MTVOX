@@ -13,6 +13,40 @@ import java.util.Calendar
 object FirewallPolicyResolver {
 
     /**
+     * Essential Android OS / connectivity validation / DNS packages that must NEVER be routed
+     * into the local black-hole sinkhole, otherwise Wi-Fi shows "Connected, no internet".
+     */
+    val PROTECTED_CORE_PACKAGES: Set<String> = setOf(
+        "android",
+        "com.android.captiveportallogin",
+        "com.google.android.captiveportallogin",
+        "com.android.networkstack",
+        "com.google.android.networkstack",
+        "com.android.networkstack.tethering",
+        "com.google.android.networkstack.tethering",
+        "com.android.networkstack.permissionconfig",
+        "com.android.connectivity.resources",
+        "com.google.android.connectivity.resources",
+        "com.android.wifi.resources",
+        "com.google.android.wifi.resources",
+        "com.android.phone",
+        "com.android.server.telecom",
+        "com.android.systemui",
+        "com.android.settings",
+        "com.google.android.gms",
+        "com.google.android.gsf",
+        "com.android.dns"
+    )
+
+    fun isProtectedPackage(packageName: String, selfPackage: String): Boolean {
+        return packageName == selfPackage ||
+            packageName.isBlank() ||
+            packageName.startsWith("android.") ||
+            packageName.startsWith("uid:") ||
+            packageName in PROTECTED_CORE_PACKAGES
+    }
+
+    /**
      * Returns true if the given app should be blocked (routed to local sinkhole) on the active network.
      */
     fun shouldBlockApp(
@@ -62,6 +96,9 @@ object FirewallPolicyResolver {
     /**
      * Computes packages to route into the local sinkhole TUN (addAllowedApplication) for BLOCKLIST mode,
      * OR packages to exempt from the TUN (addDisallowedApplication) for ALLOWLIST mode.
+     *
+     * Protected OS networking packages and synthetic usage buckets are NEVER blocked so Wi-Fi
+     * validation, captive-portal checks, and DNS stay healthy across the whole device.
      */
     fun resolveTunnelSelection(
         allPackages: List<String>,
@@ -73,26 +110,58 @@ object FirewallPolicyResolver {
     ): TunnelSelection {
         val rulesByPkg = rules.associateBy { it.packageName }
         return if (mode == FirewallMode.BLOCKLIST) {
-            val blocked = allPackages.filter { pkg ->
-                pkg != selfPackage && shouldBlockApp(
-                    rule = rulesByPkg[pkg],
-                    mode = FirewallMode.BLOCKLIST,
-                    activeNetwork = activeNetwork,
-                    nowMinutesOfDay = nowMinutesOfDay
-                )
-            }
+            val blocked = allPackages
+                .distinct()
+                .filter { pkg ->
+                    !isProtectedPackage(pkg, selfPackage) && shouldBlockApp(
+                        rule = rulesByPkg[pkg],
+                        mode = FirewallMode.BLOCKLIST,
+                        activeNetwork = activeNetwork,
+                        nowMinutesOfDay = nowMinutesOfDay
+                    )
+                }
             TunnelSelection(useAllowListMode = false, packages = blocked)
         } else {
-            val explicitlyAllowed = allPackages.filter { pkg ->
-                pkg == selfPackage || !shouldBlockApp(
+            val explicitlyAllowed = (allPackages + PROTECTED_CORE_PACKAGES + selfPackage)
+                .distinct()
+                .filter { pkg ->
+                    isProtectedPackage(pkg, selfPackage) || !shouldBlockApp(
+                        rule = rulesByPkg[pkg],
+                        mode = FirewallMode.ALLOWLIST,
+                        activeNetwork = activeNetwork,
+                        nowMinutesOfDay = nowMinutesOfDay
+                    )
+                }
+            TunnelSelection(useAllowListMode = true, packages = explicitlyAllowed)
+        }
+    }
+
+    /**
+     * Computes the exact list of non-protected packages to route into the local sinkhole TUN
+     * via addAllowedApplication() in BOTH Blocklist and Allowlist modes.
+     *
+     * This guarantees Android system/OEM networking, captive-portal, DNS, and Wi-Fi validation
+     * packages are NEVER captured into the VPN tunnel even without QUERY_ALL_PACKAGES.
+     */
+    fun resolveBlockedPackages(
+        allPackages: List<String>,
+        rules: List<FirewallRuleEntity>,
+        mode: FirewallMode,
+        activeNetwork: NetworkType,
+        selfPackage: String,
+        nowMinutesOfDay: Int = currentMinutesOfDay()
+    ): List<String> {
+        val rulesByPkg = rules.associateBy { it.packageName }
+        return allPackages
+            .distinct()
+            .filter { pkg ->
+                !isProtectedPackage(pkg, selfPackage) && shouldBlockApp(
                     rule = rulesByPkg[pkg],
-                    mode = FirewallMode.ALLOWLIST,
+                    mode = mode,
                     activeNetwork = activeNetwork,
                     nowMinutesOfDay = nowMinutesOfDay
                 )
             }
-            TunnelSelection(useAllowListMode = true, packages = explicitlyAllowed)
-        }
     }
 
     fun currentMinutesOfDay(): Int {

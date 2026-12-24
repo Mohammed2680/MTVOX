@@ -2,6 +2,7 @@ package com.example.data.repository
 
 import com.example.core.common.CycleCalculator
 import com.example.core.database.MtvoxDatabase
+import com.example.core.database.entity.AppSettingEntity
 import com.example.core.database.entity.DataPlanEntity
 import com.example.domain.model.NetworkType
 import com.example.domain.model.PlanCycle
@@ -18,9 +19,11 @@ class DataPlanRepository(private val db: MtvoxDatabase) {
         val yearAgo = CycleCalculator.startOfDaysAgoMs(365)
         return combine(
             db.dataPlanDao().observeAll(),
-            db.usageDao().observeDailySince(yearAgo)
-        ) { plans, dailyRows ->
+            db.usageDao().observeDailySince(yearAgo),
+            db.appSettingDao().observeAll()
+        ) { plans, dailyRows, settings ->
             val now = System.currentTimeMillis()
+            val settingsMap = settings.associateBy({ it.key }, { it.value })
             plans.map { plan ->
                 val cycle = PlanCycle.fromKey(plan.cycle)
                 val netType = NetworkType.fromKey(plan.networkType)
@@ -40,6 +43,18 @@ class DataPlanRepository(private val db: MtvoxDatabase) {
                     }
                     .sumOf { it.rxBytes + it.txBytes }
 
+                val offsetCycleMs = settingsMap[offsetCycleKey(plan.id)]?.toLongOrNull()
+                // Only apply manual offset within the same cycle where the user pressed Reset.
+                val effectiveOffset = if (
+                    plan.manualOffsetBytes > 0L &&
+                    (offsetCycleMs == null || offsetCycleMs == window.startMs) &&
+                    plan.manualOffsetBytes <= used
+                ) {
+                    plan.manualOffsetBytes
+                } else {
+                    0L
+                }
+
                 PlanProgress(
                     id = plan.id,
                     name = plan.name,
@@ -56,7 +71,7 @@ class DataPlanRepository(private val db: MtvoxDatabase) {
                     alert90 = plan.alert90Enabled,
                     alert100 = plan.alert100Enabled,
                     customThresholdsCsv = plan.customThresholdsCsv,
-                    manualOffsetBytes = plan.manualOffsetBytes
+                    manualOffsetBytes = effectiveOffset
                 )
             }
         }
@@ -79,10 +94,19 @@ class DataPlanRepository(private val db: MtvoxDatabase) {
 
     suspend fun resetPlanUsage(planProgress: PlanProgress) = withContext(Dispatchers.IO) {
         val current = db.dataPlanDao().getById(planProgress.id) ?: return@withContext
+        db.appSettingDao().put(
+            AppSettingEntity(
+                key = offsetCycleKey(planProgress.id),
+                value = planProgress.cycleStartMs.toString(),
+                updatedAtMs = System.currentTimeMillis()
+            )
+        )
         db.dataPlanDao().update(current.copy(manualOffsetBytes = planProgress.usedBytes))
     }
 
     suspend fun deletePlan(planId: Long) = withContext(Dispatchers.IO) {
         db.dataPlanDao().deleteById(planId)
     }
+
+    private fun offsetCycleKey(planId: Long): String = "plan_offset_cycle_$planId"
 }

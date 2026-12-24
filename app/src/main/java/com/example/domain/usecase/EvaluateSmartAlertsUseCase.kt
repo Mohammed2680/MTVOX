@@ -4,11 +4,13 @@ import android.content.Context
 import com.example.R
 import com.example.core.common.ByteFormatter
 import com.example.core.common.CycleCalculator
+import com.example.core.common.trStatic
 import com.example.core.database.MtvoxDatabase
 import com.example.core.database.entity.PlanAlertEntity
 import com.example.core.preferences.MtvoxPreferences
 import com.example.data.repository.DataPlanRepository
 import com.example.domain.model.AlertType
+import com.example.domain.model.AppLanguage
 import com.example.domain.model.NetworkType
 import com.example.service.monitoring.AlertNotifier
 import kotlinx.coroutines.flow.first
@@ -62,9 +64,9 @@ class EvaluateSmartAlertsUseCase(
         val todayStart = CycleCalculator.startOfTodayMs()
         val todayKey = CycleCalculator.dayEpochKey(todayStart)
 
-        // Daily limit alert
+        // Daily limit alert (end inclusive boundary excludes tomorrow's 00:00:00 row)
         if (userPrefs.dailyAlertLimitBytes > 0L) {
-            val todayEnd = todayStart + 86_400_000L
+            val todayEnd = todayStart + 86_400_000L - 1L
             val todayTotal = db.usageDao().sumDailyBytes(todayStart, todayEnd, NetworkType.ALL.key)
             if (todayTotal >= userPrefs.dailyAlertLimitBytes) {
                 emitOnce(
@@ -83,11 +85,11 @@ class EvaluateSmartAlertsUseCase(
 
         // Per-app anomaly spike detection
         if (userPrefs.anomalyAlertsEnabled) {
-            evaluateAppAnomalies(todayKey, todayStart)
+            evaluateAppAnomalies(todayKey, todayStart, userPrefs.language)
         }
     }
 
-    private suspend fun evaluateAppAnomalies(todayKey: String, todayStartMs: Long) {
+    private suspend fun evaluateAppAnomalies(todayKey: String, todayStartMs: Long, language: AppLanguage) {
         val sinceMs = CycleCalculator.startOfDaysAgoMs(14, todayStartMs)
         val rows = db.usageDao().getDailySince(sinceMs)
         if (rows.isEmpty()) return
@@ -109,8 +111,12 @@ class EvaluateSmartAlertsUseCase(
                     planId = null,
                     cycleKey = "$todayKey:$pkg",
                     alertTypeKey = AlertType.ANOMALY_SPIKE.key,
-                    title = "$appName • High Usage Spike",
-                    message = "${ByteFormatter.format(todayBytes, 1)} today (avg ${ByteFormatter.format(avgPrev.toLong(), 1)}/day).",
+                    title = trStatic(language, "$appName • ارتفاع غير معتاد في الاستهلاك", "$appName • High Usage Spike"),
+                    message = trStatic(
+                        language,
+                        "استهلك ${ByteFormatter.format(todayBytes, 1)} اليوم (المتوسط ${ByteFormatter.format(avgPrev.toLong(), 1)}/يوم).",
+                        "${ByteFormatter.format(todayBytes, 1)} today (avg ${ByteFormatter.format(avgPrev.toLong(), 1)}/day)."
+                    ),
                     packageName = pkg
                 )
             }
@@ -121,14 +127,15 @@ class EvaluateSmartAlertsUseCase(
         val userPrefs = prefs.preferencesFlow.first()
         if (!userPrefs.networkAlertsEnabled) return
         val minuteBucket = System.currentTimeMillis() / 60_000L
+        val lang = userPrefs.language
 
         if (previous == NetworkType.WIFI && current != NetworkType.WIFI) {
             emitOnce(
                 planId = null,
                 cycleKey = "net_wifi_lost_$minuteBucket",
                 alertTypeKey = AlertType.WIFI_DISCONNECTED.key,
-                title = "Wi-Fi Disconnected",
-                message = "Switched to ${current.key}.",
+                title = trStatic(lang, "تم فصل Wi-Fi", "Wi-Fi Disconnected"),
+                message = trStatic(lang, "تم التحويل إلى ${current.key}.", "Switched to ${current.key}."),
                 channelId = AlertNotifier.CHANNEL_NETWORK
             )
         } else if (previous == NetworkType.NONE && current != NetworkType.NONE) {
@@ -136,8 +143,8 @@ class EvaluateSmartAlertsUseCase(
                 planId = null,
                 cycleKey = "net_restored_$minuteBucket",
                 alertTypeKey = AlertType.INTERNET_RESTORED.key,
-                title = "Internet Restored",
-                message = "Active connection: ${current.key}.",
+                title = trStatic(lang, "عادت خدمة الإنترنت", "Internet Restored"),
+                message = trStatic(lang, "الاتصال النشط: ${current.key}.", "Active connection: ${current.key}."),
                 channelId = AlertNotifier.CHANNEL_NETWORK
             )
         }

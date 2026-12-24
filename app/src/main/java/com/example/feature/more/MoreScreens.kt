@@ -8,11 +8,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -27,6 +30,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.common.ByteFormatter
 import com.example.core.common.tr
@@ -172,9 +178,39 @@ fun NotificationsScreen(viewModel: MtvoxViewModel, onBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PermissionsScreen(viewModel: MtvoxViewModel, onBack: () -> Unit) {
-    BackHandler { onBack() }
+fun PermissionsScreen(
+    viewModel: MtvoxViewModel,
+    onBack: () -> Unit,
+    isInitialSetup: Boolean = false,
+    onSkipOrContinue: (() -> Unit)? = null
+) {
+    BackHandler {
+        if (isInitialSetup && onSkipOrContinue != null) {
+            onSkipOrContinue()
+        } else {
+            onBack()
+        }
+    }
     val perms by viewModel.permissionStatus.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val ext = MtvoxThemeTokens.colors
+    var previousUsageAccess by remember { mutableStateOf(perms.hasUsageAccess) }
+    var showRestrictedHelp by remember { mutableStateOf(viewModel.permissionManager.isRestrictedSettingsLikely()) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshPermissions()
+                val nowHasUsage = viewModel.permissionManager.hasUsageAccess()
+                if (nowHasUsage && !previousUsageAccess) {
+                    viewModel.syncNow()
+                }
+                previousUsageAccess = nowHasUsage
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(Unit) { viewModel.refreshPermissions() }
 
@@ -191,19 +227,114 @@ fun PermissionsScreen(viewModel: MtvoxViewModel, onBack: () -> Unit) {
         viewModel.refreshPermissions()
     }
 
+    val grantedCount = listOf(
+        perms.hasUsageAccess,
+        perms.hasNotificationPermission,
+        perms.isVpnPrepared,
+        perms.isIgnoringBatteryOptimizations
+    ).count { it }
+
+    fun triggerNextPermission() {
+        when {
+            !perms.hasNotificationPermission -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    viewModel.openNotificationSettings()
+                }
+            }
+            !perms.hasUsageAccess -> viewModel.openUsageAccessSettings()
+            !perms.isVpnPrepared -> {
+                val intent = viewModel.prepareVpnIntent()
+                if (intent != null) vpnLauncher.launch(intent)
+            }
+            !perms.isIgnoringBatteryOptimizations -> viewModel.openBatterySettings()
+        }
+    }
+
     Scaffold(
+        contentWindowInsets = if (isInitialSetup) WindowInsets.safeDrawing else WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
-                title = { Text(tr("إدارة الصلاحيات", "Permissions")) },
+                title = {
+                    Text(
+                        if (isInitialSetup) tr("إعداد الأذونات مرة واحدة", "One-Time Permissions Setup")
+                        else tr("إدارة الصلاحيات", "Permissions")
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("رجوع", "Back")) }
+                    if (!isInitialSetup) {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("رجوع", "Back")) }
+                    }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.refreshPermissions() }) {
-                        Icon(Icons.Rounded.Refresh, tr("تحديث", "Refresh"))
+                    if (isInitialSetup && onSkipOrContinue != null) {
+                        TextButton(
+                            onClick = onSkipOrContinue,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("permissions_skip_top_button")
+                        ) {
+                            Text(tr("تخطي", "Skip"))
+                        }
+                    } else {
+                        IconButton(onClick = { viewModel.refreshPermissions() }) {
+                            Icon(Icons.Rounded.Refresh, tr("تحديث", "Refresh"))
+                        }
                     }
                 }
             )
+        },
+        bottomBar = {
+            if (isInitialSetup && onSkipOrContinue != null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    tonalElevation = 2.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (grantedCount < 4) {
+                            Button(
+                                onClick = { triggerNextPermission() },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("permissions_allow_next_button")
+                            ) {
+                                Icon(Icons.Rounded.CheckCircleOutline, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(tr("تفعيل الإذن التالي ($grantedCount/4)", "Grant Next Permission ($grantedCount/4)"))
+                            }
+                            OutlinedButton(
+                                onClick = onSkipOrContinue,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("permissions_skip_continue_button")
+                            ) {
+                                Text(tr("تخطي والمتابعة إلى التطبيق", "Skip & Continue to App"))
+                            }
+                        } else {
+                            Button(
+                                onClick = onSkipOrContinue,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("permissions_continue_button")
+                            ) {
+                                Text(tr("تم! متابعة إلى الرئيسية", "All Set — Continue to Home"))
+                            }
+                        }
+                    }
+                }
+            }
         }
     ) { padding ->
         LazyColumn(
@@ -214,15 +345,119 @@ fun PermissionsScreen(viewModel: MtvoxViewModel, onBack: () -> Unit) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (isInitialSetup) {
+                item {
+                    MtvoxCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)) {
+                        Text(
+                            text = tr(
+                                "امنح الأذونات مرة واحدة فقط للعمل بدقة كاملة، ويمكنك تخطي أي إذن غير متاح أو ممنوع على جهازك والمتابعة فوراً.",
+                                "Grant permissions once for full monitoring accuracy. You can skip any restricted or optional permission and continue anytime."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { grantedCount / 4f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    }
+                }
+            }
+
             item {
                 PermissionCard(
                     title = tr("إحصائيات الاستخدام (Usage Access)", "Usage Access"),
-                    desc = tr("ضرورية لقراءة استهلاك Wi-Fi وبيانات الهاتف والتطبيقات الحقيقي عبر NetworkStatsManager.", "Required to read real Wi-Fi, mobile, and per-app totals via NetworkStatsManager."),
+                    desc = tr("ضرورية لقراءة استهلاك Wi-Fi وبيانات الهاتف والتطبيقات الحقيقي عبر NetworkStatsManager. إذا كانت غير مفعلة فستعمل السرعة الحية وأدوات الشبكة فقط.", "Required to read real Wi-Fi, mobile, and per-app totals via NetworkStatsManager. Live speed and tools still work if skipped."),
                     granted = perms.hasUsageAccess,
-                    buttonLabel = tr("فتح الإعدادات", "Open Settings"),
+                    buttonLabel = tr("فتح إعدادات الاستخدام", "Open Usage Access"),
                     onAction = { viewModel.openUsageAccessSettings() }
                 )
             }
+
+            if (!perms.hasUsageAccess) {
+                item {
+                    Surface(
+                        color = ext.warningContainer,
+                        shape = RoundedCornerShape(18.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, ext.warningBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clickable { showRestrictedHelp = !showRestrictedHelp },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Rounded.LockOpen, null, tint = ext.warning)
+                                    Text(
+                                        text = tr(
+                                            "ممنوع أو مقيد على جهازك؟ (فك الإعدادات المقيّدة)",
+                                            "Blocked as Restricted Setting? How to Unlock"
+                                        ),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = ext.onWarningContainer
+                                    )
+                                }
+                                Icon(
+                                    if (showRestrictedHelp) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                    null,
+                                    tint = ext.onWarningContainer
+                                )
+                            }
+                            if (showRestrictedHelp) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = tr(
+                                        "في أجهزة أندرويد 13 وما فوق (وخاصة التطبيقات المثبتة يدوياً) يمنع النظام تفعيل Usage Access مؤقتاً لأسباب أمنية، ولا يسمح لأي تطبيق بتجاوزه برمجياً. لفك المنع يدوياً:\n1. اضغط «فتح معلومات التطبيق» بالأسفل.\n2. اضغط القائمة (⋮) أعلى الشاشة ثم اختر «السماح بالإعدادات المقيّدة / Allow restricted settings».\n3. ارجع واضغط «فتح إعدادات الاستخدام» وفعّل MTVOX.\n4. أو اضغط «تخطي» للاستمرار بدون هذا الإذن.",
+                                        "On Android 13+ (especially sideloaded APKs), Android blocks Usage Access as a restricted setting and prohibits apps from bypassing it silently. To unlock it:\n1. Tap 'Open App Info' below.\n2. Tap the (⋮) menu in the top corner and choose 'Allow restricted settings'.\n3. Return and open Usage Access to enable MTVOX.\n4. Or tap 'Skip' to continue without it."
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ext.onWarningContainer
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = { viewModel.openAppInfoSettings() },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("permissions_open_app_info_button")
+                                    ) {
+                                        Text(tr("فتح معلومات التطبيق", "Open App Info"), maxLines = 1)
+                                    }
+                                    if (onSkipOrContinue != null) {
+                                        TextButton(
+                                            onClick = onSkipOrContinue,
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                                        ) {
+                                            Text(tr("تخطي الآن", "Skip"), color = ext.onWarningContainer)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             item {
                 PermissionCard(
                     title = tr("الإشعارات (Notifications)", "Notifications"),
@@ -436,7 +671,12 @@ fun SettingsScreen(viewModel: MtvoxViewModel, onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         listOf(0L to tr("إيقاف", "Off"), ByteFormatter.gbToBytes(1.0) to "1 GB", ByteFormatter.gbToBytes(2.0) to "2 GB", ByteFormatter.gbToBytes(5.0) to "5 GB").forEach { (bytes, lbl) ->
                             FilterChip(
                                 selected = prefs.dailyAlertLimitBytes == bytes,
@@ -517,13 +757,15 @@ fun SettingsScreen(viewModel: MtvoxViewModel, onBack: () -> Unit) {
                             icon = { Icon(Icons.Rounded.VerifiedUser, null, tint = MaterialTheme.colorScheme.primary) },
                             title = { Text(tr("سياسة الخصوصية — MTVOX", "Privacy Policy — MTVOX")) },
                             text = {
-                                Text(
-                                    tr(
-                                        "1. المعالجة المحلية فقط: تُحفظ جميع إحصائيات استهلاك الإنترنت، الباقات، التنبيهات، وقواعد جدار الحماية داخل قاعدة بيانات محلية على جهازك فقط.\n\n2. لا خوادم خارجية: لا يرسل التطبيق قائمة تطبيقاتك أو سجل التصفح أو كلمات المرور إلى أي خادم خارجي، ولا يستخدم حساب مستخدم أو تتبع إعلاني.\n\n3. جدار الحماية المحلي: يستخدم التطبيق Android VpnService فقط لعزل التطبيقات التي تختار حظرها داخل الجهاز، دون توجيه حركة الإنترنت إلى خادم VPN خارجي.\n\n4. تحكم المستخدم: يمكنك مسح السجل المحلي في أي وقت، أو إزالة صلاحية Usage Access أو VPN من إعدادات Android.",
-                                        "1. On-device processing only: All usage statistics, plans, alerts, and firewall rules are stored strictly in a local SQLite/Room database on your device.\n\n2. Zero external servers: MTVOX never uploads your installed app list, browsing content, or credentials, and uses no accounts or ad tracking.\n\n3. Local Firewall VPN: Android VpnService is used strictly on-device to drop traffic for blocked apps without forwarding traffic to any remote VPN server.\n\n4. User control: You can clear local history anytime or revoke Usage Access / VPN consent from Android Settings."
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                                    Text(
+                                        tr(
+                                            "1. المعالجة المحلية فقط: تُحفظ جميع إحصائيات استهلاك الإنترنت، الباقات، التنبيهات، وقواعد جدار الحماية داخل قاعدة بيانات محلية على جهازك فقط.\n\n2. لا خوادم خارجية: لا يرسل التطبيق قائمة تطبيقاتك أو سجل التصفح أو كلمات المرور إلى أي خادم خارجي، ولا يستخدم حساب مستخدم أو تتبع إعلاني.\n\n3. جدار الحماية المحلي: يستخدم التطبيق Android VpnService فقط لعزل التطبيقات التي تختار حظرها داخل الجهاز، دون توجيه حركة الإنترنت إلى خادم VPN خارجي.\n\n4. تحكم المستخدم: يمكنك مسح السجل المحلي في أي وقت، أو إزالة صلاحية Usage Access أو VPN من إعدادات Android.",
+                                            "1. On-device processing only: All usage statistics, plans, alerts, and firewall rules are stored strictly in a local SQLite/Room database on your device.\n\n2. Zero external servers: MTVOX never uploads your installed app list, browsing content, or credentials, and uses no accounts or ad tracking.\n\n3. Local Firewall VPN: Android VpnService is used strictly on-device to drop traffic for blocked apps without forwarding traffic to any remote VPN server.\n\n4. User control: You can clear local history anytime or revoke Usage Access / VPN consent from Android Settings."
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
                             },
                             confirmButton = {
                                 Button(onClick = { showPrivacy = false }) { Text(tr("حسناً", "Close")) }

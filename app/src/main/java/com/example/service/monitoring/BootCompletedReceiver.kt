@@ -65,6 +65,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
                             details = "Rescheduled MTVOX cleanly ($firewallNote) without losing historical records."
                         )
                     )
+                } catch (_: Throwable) {
+                    // Prevent broadcast receiver crashes on locked/direct-boot or restricted OEM ROMs.
                 } finally {
                     pending.finish()
                 }

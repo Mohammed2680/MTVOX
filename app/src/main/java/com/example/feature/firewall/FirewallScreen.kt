@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +32,7 @@ import com.example.core.common.tr
 import com.example.domain.model.AppUsageSummary
 import com.example.domain.model.FirewallAction
 import com.example.domain.model.FirewallMode
+import com.example.service.firewall.FirewallPolicyResolver
 import com.example.ui.MtvoxViewModel
 import com.example.ui.components.AppIconImage
 import com.example.ui.components.MtvoxCard
@@ -59,6 +61,8 @@ fun FirewallScreen(viewModel: MtvoxViewModel) {
     var showResetConfirm by remember { mutableStateOf(false) }
 
     val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val selfPackage = context.packageName
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val msgRulesReset = tr("تمت إعادة تعيين جميع قواعد الحماية", "All firewall rules reset")
@@ -74,11 +78,10 @@ fun FirewallScreen(viewModel: MtvoxViewModel) {
         viewModel.refreshPermissions()
     }
 
-    val filteredApps = remember(apps, rulesByPkg, search, ruleFilter) {
+    val filteredApps = remember(apps, rulesByPkg, search, ruleFilter, selfPackage) {
         apps.filter { app ->
             val ruleEntity = rulesByPkg[app.packageName]
-            val matchesSearch = !app.packageName.startsWith("android.") &&
-                !app.packageName.startsWith("uid:") &&
+            val matchesSearch = !FirewallPolicyResolver.isProtectedPackage(app.packageName, selfPackage) &&
                 (search.isBlank() || app.appName.contains(search, ignoreCase = true) || app.packageName.contains(search, ignoreCase = true))
             val matchesFilter = when (ruleFilter) {
                 1 -> app.firewallAction != FirewallAction.ALLOW

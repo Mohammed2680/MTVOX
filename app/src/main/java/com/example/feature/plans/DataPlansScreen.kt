@@ -1,11 +1,14 @@
 package com.example.feature.plans
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -42,6 +45,8 @@ fun DataPlansScreen(viewModel: MtvoxViewModel) {
     val plans by viewModel.dataPlans.collectAsStateWithLifecycle()
     var showEditor by remember { mutableStateOf(false) }
     var editingPlan by remember { mutableStateOf<PlanProgress?>(null) }
+    var confirmingDeletePlan by remember { mutableStateOf<PlanProgress?>(null) }
+    var confirmingResetPlan by remember { mutableStateOf<PlanProgress?>(null) }
     val haptics = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -123,14 +128,10 @@ fun DataPlansScreen(viewModel: MtvoxViewModel) {
                                 viewModel.togglePlanPause(plan.id, !plan.isPaused)
                             },
                             onReset = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.resetPlanUsage(plan)
-                                scope.launch { snackbarHostState.showSnackbar(msgReset, duration = SnackbarDuration.Short) }
+                                confirmingResetPlan = plan
                             },
                             onDelete = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.deletePlan(plan.id)
-                                scope.launch { snackbarHostState.showSnackbar(msgDeleted, duration = SnackbarDuration.Short) }
+                                confirmingDeletePlan = plan
                             }
                         )
                     }
@@ -148,6 +149,47 @@ fun DataPlansScreen(viewModel: MtvoxViewModel) {
                 viewModel.savePlan(entity)
                 showEditor = false
                 scope.launch { snackbarHostState.showSnackbar(msgSaved, duration = SnackbarDuration.Short) }
+            }
+        )
+    }
+
+    confirmingResetPlan?.let { target ->
+        AlertDialog(
+            onDismissRequest = { confirmingResetPlan = null },
+            title = { Text(tr("إعادة تعيين عداد الباقة؟", "Reset Plan Usage?")) },
+            text = { Text(tr("سيتم تصفير عداد «${target.name}» للدورة الحالية فقط، ويعود تلقائياً عند بداية الدورة الجديدة.", "This resets '${target.name}' for the current cycle only and automatically resumes next cycle.")) },
+            confirmButton = {
+                Button(onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.resetPlanUsage(target)
+                    confirmingResetPlan = null
+                    scope.launch { snackbarHostState.showSnackbar(msgReset, duration = SnackbarDuration.Short) }
+                }) { Text(tr("إعادة تعيين", "Reset")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingResetPlan = null }) { Text(tr("إلغاء", "Cancel")) }
+            }
+        )
+    }
+
+    confirmingDeletePlan?.let { target ->
+        AlertDialog(
+            onDismissRequest = { confirmingDeletePlan = null },
+            title = { Text(tr("حذف الباقة؟", "Delete Data Plan?")) },
+            text = { Text(tr("هل تريد حذف باقة «${target.name}» نهائياً؟", "Delete '${target.name}' permanently?")) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.deletePlan(target.id)
+                        confirmingDeletePlan = null
+                        scope.launch { snackbarHostState.showSnackbar(msgDeleted, duration = SnackbarDuration.Short) }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White)
+                ) { Text(tr("حذف", "Delete")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingDeletePlan = null }) { Text(tr("إلغاء", "Cancel")) }
             }
         )
     }
@@ -325,7 +367,10 @@ private fun PlanEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) tr("إنشاء باقة جديدة", "New Data Plan") else tr("تعديل الباقة", "Edit Data Plan")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -342,12 +387,18 @@ private fun PlanEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("plan_quota_input")
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     listOf(NetworkType.MOBILE to tr("بيانات", "Mobile"), NetworkType.WIFI to "Wi-Fi", NetworkType.ALL to tr("الكل", "All")).forEach { (n, lbl) ->
                         FilterChip(selected = network == n, onClick = { network = n }, label = { Text(lbl) })
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     listOf(
                         PlanCycle.DAILY to tr("يومي", "Daily"),
                         PlanCycle.WEEKLY to tr("أسبوعي", "Weekly"),
@@ -360,7 +411,7 @@ private fun PlanEditorDialog(
                 if (cycle == PlanCycle.MONTHLY) {
                     OutlinedTextField(
                         value = resetDay,
-                        onValueChange = { resetDay = it.filter { ch -> ch.isDigit() }.take(2) },
+                        onValueChange = { resetDay = normalizeDigits(it).filter { ch -> ch.isDigit() }.take(2) },
                         label = { Text(tr("يوم التجديد (1-31)", "Renewal Day (1-31)")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
@@ -369,7 +420,7 @@ private fun PlanEditorDialog(
                 } else if (cycle == PlanCycle.CUSTOM) {
                     OutlinedTextField(
                         value = customDays,
-                        onValueChange = { customDays = it.filter { ch -> ch.isDigit() }.take(3) },
+                        onValueChange = { customDays = normalizeDigits(it).filter { ch -> ch.isDigit() }.take(3) },
                         label = { Text(tr("مدة الباقة (عدد الأيام)", "Custom Duration (Days)")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
@@ -377,7 +428,10 @@ private fun PlanEditorDialog(
                     )
                 }
                 Text(tr("نسب التنبيه الذكية", "Alert Thresholds"), style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     FilterChip(selected = a50, onClick = { a50 = !a50 }, label = { Text("50%") })
                     FilterChip(selected = a80, onClick = { a80 = !a80 }, label = { Text("80%") })
                     FilterChip(selected = a90, onClick = { a90 = !a90 }, label = { Text("90%") })
@@ -385,7 +439,7 @@ private fun PlanEditorDialog(
                 }
                 OutlinedTextField(
                     value = customCsv,
-                    onValueChange = { customCsv = it.filter { ch -> ch.isDigit() || ch == ',' || ch == ' ' } },
+                    onValueChange = { customCsv = normalizeDigits(it).filter { ch -> ch.isDigit() || ch == ',' || ch == ' ' } },
                     label = { Text(tr("نسب مخصصة إضافية (مثال: 60,75)", "Custom % Thresholds (e.g. 60,75)")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("plan_custom_thresholds_input")
@@ -395,8 +449,16 @@ private fun PlanEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val gb = quotaGb.toDoubleOrNull()?.coerceAtLeast(0.1) ?: 10.0
+                    val normalizedQuota = normalizeDigits(quotaGb).replace('٫', '.').replace(',', '.').trim()
+                    val gb = normalizedQuota.toDoubleOrNull()?.coerceAtLeast(0.1) ?: 10.0
                     val now = System.currentTimeMillis()
+                    val startMs = if (existing != null && existing.cycle == PlanCycle.CUSTOM && cycle == PlanCycle.CUSTOM) {
+                        existing.cycleStartMs
+                    } else {
+                        CycleCalculator.startOfTodayMs(now)
+                    }
+                    val endMs = startMs +
+                        (if (cycle == PlanCycle.CUSTOM) (normalizeDigits(customDays).toLongOrNull() ?: 14L).coerceIn(1L, 365L) else 30L) * 86_400_000L
                     onSave(
                         DataPlanEntity(
                             id = existing?.id ?: 0L,
@@ -404,10 +466,9 @@ private fun PlanEditorDialog(
                             networkType = network.key,
                             cycle = cycle.key,
                             quotaBytes = ByteFormatter.gbToBytes(gb),
-                            startDateMs = CycleCalculator.startOfTodayMs(now),
-                            endDateMs = CycleCalculator.startOfTodayMs(now) +
-                                (if (cycle == PlanCycle.CUSTOM) (customDays.toLongOrNull() ?: 14L).coerceIn(1L, 365L) else 30L) * 86_400_000L,
-                            resetDayOfMonth = (resetDay.toIntOrNull() ?: 1).coerceIn(1, 31),
+                            startDateMs = startMs,
+                            endDateMs = endMs,
+                            resetDayOfMonth = (normalizeDigits(resetDay).toIntOrNull() ?: 1).coerceIn(1, 31),
                             isPaused = existing?.isPaused ?: false,
                             manualOffsetBytes = existing?.manualOffsetBytes ?: 0L,
                             alert50Enabled = a50,
@@ -425,4 +486,17 @@ private fun PlanEditorDialog(
             TextButton(onClick = onDismiss) { Text(tr("إلغاء", "Cancel")) }
         }
     )
+}
+
+private fun normalizeDigits(input: String): String {
+    val sb = StringBuilder(input.length)
+    for (ch in input) {
+        when (ch) {
+            in '٠'..'٩' -> sb.append('0' + (ch - '٠'))
+            in '۰'..'۹' -> sb.append('0' + (ch - '۰'))
+            '،' -> sb.append(',')
+            else -> sb.append(ch)
+        }
+    }
+    return sb.toString()
 }

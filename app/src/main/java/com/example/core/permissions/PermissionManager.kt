@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.PowerManager
@@ -93,8 +94,24 @@ class PermissionManager(private val context: Context) {
         isForeignVpnActive = isForeignVpnActive()
     )
 
+    fun isRestrictedSettingsLikely(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
     fun usageAccessSettingsIntent(): Intent {
         return Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    fun usageAccessGenericIntent(): Intent {
+        return Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    fun appDetailsSettingsIntent(): Intent {
+        return Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
@@ -112,9 +129,42 @@ class PermissionManager(private val context: Context) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         } else {
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+            appDetailsSettingsIntent()
         }
     }
+
+    fun openUsageAccessSafely(): Boolean = openWithFallbacks(
+        usageAccessSettingsIntent(),
+        usageAccessGenericIntent(),
+        appDetailsSettingsIntent(),
+        Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+
+    fun openAppDetailsSafely(): Boolean = openWithFallbacks(
+        appDetailsSettingsIntent(),
+        Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+
+    fun openNotificationSafely(): Boolean = openWithFallbacks(
+        notificationSettingsIntent(),
+        appDetailsSettingsIntent()
+    )
+
+    fun openBatterySafely(): Boolean = openWithFallbacks(
+        batterySettingsIntent(),
+        appDetailsSettingsIntent()
+    )
+
+    private fun openWithFallbacks(vararg intents: Intent): Boolean {
+        for (intent in intents) {
+            try {
+                context.startActivity(intent)
+                return true
+            } catch (_: Throwable) {
+                // Try next safe OEM fallback
+            }
+        }
+        return false
+    }
 }
+

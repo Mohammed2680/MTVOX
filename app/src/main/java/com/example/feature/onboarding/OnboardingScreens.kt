@@ -5,8 +5,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -157,58 +159,67 @@ fun OnboardingScreen(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        // Hero art card
-        Box(
+        Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .height(210.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(MtvoxThemeTokens.colors.heroGradient))
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.mtvox_hero_shield_1798073763113),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
+            Spacer(Modifier.height(12.dp))
+
+            // Hero art card
             Box(
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(24.dp)
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MintAccent.copy(alpha = 0.2f)),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .height(210.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(Brush.linearGradient(MtvoxThemeTokens.colors.heroGradient))
             ) {
-                Icon(
-                    imageVector = page.icon,
+                Image(
+                    painter = painterResource(id = R.drawable.mtvox_hero_shield_1798073763113),
                     contentDescription = null,
-                    tint = MintAccent,
-                    modifier = Modifier.size(34.dp)
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(24.dp)
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MintAccent.copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = page.icon,
+                        contentDescription = null,
+                        tint = MintAccent,
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
             }
+
+            Spacer(Modifier.height(28.dp))
+
+            Text(
+                text = tr(page.titleAr, page.titleEn),
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = tr(page.bodyAr, page.bodyEn),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+            Spacer(Modifier.height(16.dp))
         }
 
-        Spacer(Modifier.height(28.dp))
-
-        Text(
-            text = tr(page.titleAr, page.titleEn),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center
-        )
         Spacer(Modifier.height(12.dp))
-        Text(
-            text = tr(page.bodyAr, page.bodyEn),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 12.dp)
-        )
-
-        Spacer(Modifier.weight(1f))
 
         // Dot indicators
         Row(

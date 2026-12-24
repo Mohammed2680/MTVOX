@@ -116,4 +116,89 @@ class MtvoxCoreUnitTest {
             )
         )
     }
+
+    @Test
+    fun firewallPolicyResolver_protectsCoreSystemAndWifiValidationPackages() {
+        val rules = listOf(
+            FirewallRuleEntity("com.google.android.gms", 1001, FirewallAction.BLOCK.key),
+            FirewallRuleEntity("com.android.captiveportallogin", 1002, FirewallAction.BLOCK.key),
+            FirewallRuleEntity("android.system_other", 1000, FirewallAction.BLOCK.key),
+            FirewallRuleEntity("uid:1000", 1000, FirewallAction.BLOCK.key),
+            FirewallRuleEntity("com.user.social", 10150, FirewallAction.BLOCK.key)
+        )
+        val all = listOf(
+            "com.mtvox",
+            "com.google.android.gms",
+            "com.android.captiveportallogin",
+            "android.system_other",
+            "uid:1000",
+            "com.user.social"
+        )
+
+        val blocklist = FirewallPolicyResolver.resolveTunnelSelection(
+            allPackages = all,
+            rules = rules,
+            mode = FirewallMode.BLOCKLIST,
+            activeNetwork = NetworkType.WIFI,
+            selfPackage = "com.mtvox"
+        )
+        assertFalse(blocklist.useAllowListMode)
+        assertEquals(listOf("com.user.social"), blocklist.packages)
+
+        val allowlist = FirewallPolicyResolver.resolveTunnelSelection(
+            allPackages = all,
+            rules = rules,
+            mode = FirewallMode.ALLOWLIST,
+            activeNetwork = NetworkType.WIFI,
+            selfPackage = "com.mtvox"
+        )
+        assertTrue(allowlist.useAllowListMode)
+        assertTrue(allowlist.packages.contains("com.mtvox"))
+        assertTrue(allowlist.packages.contains("com.google.android.gms"))
+        assertTrue(allowlist.packages.contains("com.android.captiveportallogin"))
+        assertTrue(allowlist.packages.contains("com.android.networkstack"))
+        assertFalse(allowlist.packages.contains("com.user.social"))
+
+        val blockedInBlocklist = FirewallPolicyResolver.resolveBlockedPackages(
+            allPackages = all,
+            rules = rules,
+            mode = FirewallMode.BLOCKLIST,
+            activeNetwork = NetworkType.WIFI,
+            selfPackage = "com.mtvox"
+        )
+        assertEquals(listOf("com.user.social"), blockedInBlocklist)
+
+        val allWithAllowedUser = all + "com.user.allowed"
+        val rulesWithAllowedUser = rules + FirewallRuleEntity(
+            "com.user.allowed",
+            10151,
+            FirewallAction.ALLOW.key
+        )
+        val blockedInAllowlist = FirewallPolicyResolver.resolveBlockedPackages(
+            allPackages = allWithAllowedUser,
+            rules = rulesWithAllowedUser,
+            mode = FirewallMode.ALLOWLIST,
+            activeNetwork = NetworkType.WIFI,
+            selfPackage = "com.mtvox"
+        )
+        assertEquals(listOf("com.user.social"), blockedInAllowlist)
+    }
+
+    @Test
+    fun networkDiagnostics_sanitizesHostAndPrefersIpv4() {
+        assertEquals(
+            "speed.cloudflare.com",
+            com.example.data.network.NetworkDiagnosticsClient.sanitizeHost("  https://speed.cloudflare.com/__down?bytes=10  ")
+        )
+        assertEquals(
+            "1.1.1.1",
+            com.example.data.network.NetworkDiagnosticsClient.sanitizeHost("http://1.1.1.1:443/test")
+        )
+
+        val v6 = java.net.InetAddress.getByName("2606:4700:4700::1111")
+        val v4 = java.net.InetAddress.getByName("1.1.1.1")
+        val ordered = com.example.data.network.NetworkDiagnosticsClient.orderIpv4First(listOf(v6, v4))
+        assertEquals(v4, ordered.first())
+        assertEquals(v6, ordered.last())
+    }
 }

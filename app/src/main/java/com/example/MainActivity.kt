@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -36,6 +37,7 @@ import com.example.ui.theme.MtvoxTheme
 private enum class MtvoxRoute {
     SPLASH,
     ONBOARDING,
+    PERMISSION_SETUP,
     DASHBOARD,
     APPS,
     APP_DETAILS,
@@ -87,9 +89,19 @@ private fun MtvoxAppShell(
     unreadAlerts: Int
 ) {
     val prefs by viewModel.userPreferences.collectAsStateWithLifecycle()
-    var route by remember { mutableStateOf(MtvoxRoute.SPLASH) }
-    var selectedPackage by remember { mutableStateOf<String?>(null) }
-    var previousRoute by remember { mutableStateOf(MtvoxRoute.DASHBOARD) }
+    val prefsLoaded by viewModel.prefsLoaded.collectAsStateWithLifecycle()
+    val perms by viewModel.permissionStatus.collectAsStateWithLifecycle()
+    var routeName by rememberSaveable { mutableStateOf(MtvoxRoute.SPLASH.name) }
+    var selectedPackage by rememberSaveable { mutableStateOf<String?>(null) }
+    var previousRouteName by rememberSaveable { mutableStateOf(MtvoxRoute.DASHBOARD.name) }
+    var splashAnimFinished by rememberSaveable { mutableStateOf(false) }
+
+    val route = remember(routeName) { MtvoxRoute.entries.firstOrNull { it.name == routeName } ?: MtvoxRoute.DASHBOARD }
+    val previousRoute = remember(previousRouteName) { MtvoxRoute.entries.firstOrNull { it.name == previousRouteName } ?: MtvoxRoute.DASHBOARD }
+
+    fun setRoute(target: MtvoxRoute) {
+        routeName = target.name
+    }
 
     val tabs = remember {
         listOf(
@@ -110,15 +122,29 @@ private fun MtvoxAppShell(
     )
 
     fun navigateSub(target: MtvoxRoute) {
-        previousRoute = route
-        route = target
+        previousRouteName = route.name
+        setRoute(target)
+    }
+
+    fun nextAfterOnboarding(): MtvoxRoute {
+        return if (!prefs.permissionSetupCompleted && !perms.hasUsageAccess) {
+            MtvoxRoute.PERMISSION_SETUP
+        } else {
+            MtvoxRoute.DASHBOARD
+        }
+    }
+
+    LaunchedEffect(splashAnimFinished, prefsLoaded, route) {
+        if (route == MtvoxRoute.SPLASH && splashAnimFinished && prefsLoaded) {
+            setRoute(if (onboardingDone) nextAfterOnboarding() else MtvoxRoute.ONBOARDING)
+        }
     }
 
     when (route) {
         MtvoxRoute.SPLASH -> {
             SplashScreen(
                 onFinished = {
-                    route = if (onboardingDone) MtvoxRoute.DASHBOARD else MtvoxRoute.ONBOARDING
+                    splashAnimFinished = true
                 }
             )
         }
@@ -128,7 +154,21 @@ private fun MtvoxAppShell(
                 onLanguageChange = { viewModel.setLanguage(it) },
                 onFinish = {
                     viewModel.completeOnboarding()
-                    route = MtvoxRoute.DASHBOARD
+                    setRoute(nextAfterOnboarding())
+                }
+            )
+        }
+        MtvoxRoute.PERMISSION_SETUP -> {
+            PermissionsScreen(
+                viewModel = viewModel,
+                onBack = {
+                    viewModel.completePermissionSetup()
+                    setRoute(MtvoxRoute.DASHBOARD)
+                },
+                isInitialSetup = true,
+                onSkipOrContinue = {
+                    viewModel.completePermissionSetup()
+                    setRoute(MtvoxRoute.DASHBOARD)
                 }
             )
         }
@@ -148,7 +188,7 @@ private fun MtvoxAppShell(
                                     val selected = route == tab.route
                                     NavigationBarItem(
                                         selected = selected,
-                                        onClick = { route = tab.route },
+                                        onClick = { setRoute(tab.route) },
                                         colors = NavigationBarItemDefaults.colors(
                                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                             selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -185,7 +225,7 @@ private fun MtvoxAppShell(
                                     val selected = route == tab.route
                                     NavigationRailItem(
                                         selected = selected,
-                                        onClick = { route = tab.route },
+                                        onClick = { setRoute(tab.route) },
                                         colors = NavigationRailItemDefaults.colors(
                                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                             selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -193,7 +233,15 @@ private fun MtvoxAppShell(
                                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                         ),
-                                        icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, null) },
+                                        icon = {
+                                            if (tab.route == MtvoxRoute.MORE && unreadAlerts > 0) {
+                                                BadgedBox(badge = { Badge { Text(unreadAlerts.coerceAtMost(9).toString()) } }) {
+                                                    Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, null)
+                                                }
+                                            } else {
+                                                Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, null)
+                                            }
+                                        },
                                         label = { Text(tr(tab.labelAr, tab.labelEn)) },
                                         modifier = Modifier.testTag(tab.tag)
                                     )
@@ -215,12 +263,12 @@ private fun MtvoxAppShell(
                                     MtvoxRoute.DASHBOARD -> DashboardScreen(
                                         viewModel = viewModel,
                                         onNavigateToPermissions = { navigateSub(MtvoxRoute.PERMISSIONS) },
-                                        onNavigateToPlans = { route = MtvoxRoute.PLANS },
-                                        onNavigateToFirewall = { route = MtvoxRoute.FIREWALL },
+                                        onNavigateToPlans = { setRoute(MtvoxRoute.PLANS) },
+                                        onNavigateToFirewall = { setRoute(MtvoxRoute.FIREWALL) },
                                         onNavigateToTools = { navigateSub(MtvoxRoute.TOOLS) },
                                         onNavigateToAnalytics = { navigateSub(MtvoxRoute.ANALYTICS) },
                                         onNavigateToNotifications = { navigateSub(MtvoxRoute.NOTIFICATIONS) },
-                                        onNavigateToApps = { route = MtvoxRoute.APPS },
+                                        onNavigateToApps = { setRoute(MtvoxRoute.APPS) },
                                         onSelectApp = { pkg ->
                                             selectedPackage = pkg
                                             navigateSub(MtvoxRoute.APP_DETAILS)
@@ -237,7 +285,7 @@ private fun MtvoxAppShell(
                                     MtvoxRoute.APP_DETAILS -> AppDetailsScreen(
                                         packageName = selectedPackage.orEmpty(),
                                         viewModel = viewModel,
-                                        onBack = { route = previousRoute }
+                                        onBack = { setRoute(previousRoute) }
                                     )
                                     MtvoxRoute.FIREWALL -> FirewallScreen(viewModel = viewModel)
                                     MtvoxRoute.PLANS -> DataPlansScreen(viewModel = viewModel)
@@ -251,23 +299,23 @@ private fun MtvoxAppShell(
                                     )
                                     MtvoxRoute.TOOLS -> NetworkToolsScreen(
                                         viewModel = viewModel,
-                                        onBack = { route = previousRoute }
+                                        onBack = { setRoute(previousRoute) }
                                     )
                                     MtvoxRoute.ANALYTICS -> AnalyticsScreen(
                                         viewModel = viewModel,
-                                        onBack = { route = previousRoute }
+                                        onBack = { setRoute(previousRoute) }
                                     )
                                     MtvoxRoute.NOTIFICATIONS -> NotificationsScreen(
                                         viewModel = viewModel,
-                                        onBack = { route = previousRoute }
+                                        onBack = { setRoute(previousRoute) }
                                     )
                                     MtvoxRoute.PERMISSIONS -> PermissionsScreen(
                                         viewModel = viewModel,
-                                        onBack = { route = previousRoute }
+                                        onBack = { setRoute(previousRoute) }
                                     )
                                     MtvoxRoute.SETTINGS -> SettingsScreen(
                                         viewModel = viewModel,
-                                        onBack = { route = previousRoute }
+                                        onBack = { setRoute(previousRoute) }
                                     )
                                     else -> Unit
                                 }

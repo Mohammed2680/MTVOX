@@ -8,7 +8,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.core.common.CycleCalculator
 import com.example.core.database.MtvoxDatabase
+import com.example.core.preferences.MtvoxPreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
@@ -37,6 +39,16 @@ class FirewallScheduleWorker(
         private const val UNIQUE_WORK_NAME = "mtvox_firewall_schedule_boundary"
 
         suspend fun scheduleNext(context: Context) = withContext(Dispatchers.IO) {
+            val firewallEnabled = try {
+                MtvoxPreferences(context).preferencesFlow.first().firewallEnabled
+            } catch (_: Throwable) {
+                false
+            }
+            if (!firewallEnabled) {
+                cancel(context)
+                return@withContext
+            }
+
             val rules = MtvoxDatabase.getInstance(context).firewallRuleDao().getAll()
             val windows = rules
                 .filter { it.scheduleEnabled }

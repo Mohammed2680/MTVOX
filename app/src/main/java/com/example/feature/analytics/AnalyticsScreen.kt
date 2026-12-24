@@ -70,6 +70,7 @@ fun AnalyticsScreen(
     val shareTitle = tr("مشاركة تقرير MTVOX", "Share MTVOX Report")
     val msgPdfReady = tr("جارٍ تجهيز تقرير PDF للمشاركة...", "Preparing PDF report to share...")
     val msgCsvReady = tr("جارٍ تجهيز ملف CSV للمشاركة...", "Preparing CSV report to share...")
+    val msgExportFailed = tr("تعذّر تصدير التقرير أو مشاركته.", "Unable to export or share report.")
     val haptics = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -109,8 +110,14 @@ fun AnalyticsScreen(
                         Button(
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.exportAndSharePdf(periodLabel, shareTitle)
                                 scope.launch { snackbarHostState.showSnackbar(msgPdfReady, duration = SnackbarDuration.Short) }
+                                viewModel.exportAndSharePdf(
+                                    periodLabel = periodLabel,
+                                    chooserTitle = shareTitle,
+                                    onError = {
+                                        scope.launch { snackbarHostState.showSnackbar(msgExportFailed, duration = SnackbarDuration.Long) }
+                                    }
+                                )
                             },
                             modifier = Modifier.weight(1f).height(48.dp).testTag("export_pdf_button"),
                             colors = ButtonDefaults.buttonColors(
@@ -126,8 +133,14 @@ fun AnalyticsScreen(
                         OutlinedButton(
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.exportAndShareCsv(periodLabel, shareTitle)
                                 scope.launch { snackbarHostState.showSnackbar(msgCsvReady, duration = SnackbarDuration.Short) }
+                                viewModel.exportAndShareCsv(
+                                    periodLabel = periodLabel,
+                                    chooserTitle = shareTitle,
+                                    onError = {
+                                        scope.launch { snackbarHostState.showSnackbar(msgExportFailed, duration = SnackbarDuration.Long) }
+                                    }
+                                )
                             },
                             modifier = Modifier.weight(1f).height(48.dp).testTag("export_csv_button"),
                             shape = RoundedCornerShape(14.dp)

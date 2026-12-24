@@ -8,9 +8,11 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
@@ -23,33 +25,42 @@ import com.example.domain.model.FirewallMode
 import com.example.domain.model.NetworkType
 import com.example.service.monitoring.AlertNotifier
 import kotlinx.coroutines.*
-import java.util.Calendar
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.FileInputStream
 import java.nio.ByteBuffer
+import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Local-only Android VpnService firewall.
  *
- * Security & Privacy design:
- * - Zero external VPN server; blocked app packets terminate locally inside the TUN sinkhole.
- * - Uses per-app addAllowedApplication (Blocklist) or addDisallowedApplication (Allowlist)
- *   so allowed apps bypass the tunnel entirely with full native IPv4/IPv6/DNS/TCP/UDP performance.
- * - Rebuilds rules cleanly when active transport changes between Wi-Fi and Mobile Data.
- * - Handles onRevoke() (conflict with another VPN) and build failures without breaking device internet.
+ * Critical Wi-Fi & connectivity safety guarantees:
+ * 1. Uses addAllowedApplication() exclusively in BOTH Blocklist and Allowlist modes so hidden
+ *    Android/OEM networking, captive-portal, DNS, tethering, and Wi-Fi validation packages can
+ *    NEVER enter the sinkhole tunnel (even without QUERY_ALL_PACKAGES).
+ * 2. Never captures the whole device when zero apps are blocked: routes only an isolated
+ *    /32 and /128 dummy address (no 0.0.0.0/0, no ::/0, no dead DNS server) so Wi-Fi stays native.
+ * 3. Only verified app UIDs (>= FIRST_APPLICATION_UID) and non-protected packages are passed to
+ *    addAllowedApplication(); if zero succeed, falls back to the isolated dummy route instead of
+ *    accidentally capturing all apps.
+ * 4. Tracks the best validated non-VPN underlying network (preferring Wi-Fi) and binds it via
+ *    setUnderlyingNetworks() so Android preserves NET_CAPABILITY_VALIDATED.
  */
 class MtvoxVpnService : VpnService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val tunnelMutex = Mutex()
     private var vpnInterface: ParcelFileDescriptor? = null
     private var readerJob: Job? = null
     private var scheduleTimerJob: Job? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var lastAppliedNetwork: NetworkType = NetworkType.NONE
+    private var lastUnderlyingNetwork: Network? = null
     private val blockedLogThrottle = ConcurrentHashMap<String, Long>()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -93,7 +104,7 @@ class MtvoxVpnService : VpnService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val notification: Notification = NotificationCompat.Builder(this, AlertNotifier.CHANNEL_SERVICE)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_mtvox)
             .setContentTitle(getString(R.string.firewall_notif_title))
             .setContentText(getString(R.string.firewall_notif_text))
             .setOngoing(true)
@@ -116,38 +127,67 @@ class MtvoxVpnService : VpnService() {
     private fun registerTransportWatcher() {
         if (networkCallback != null) return
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
         val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                refreshUnderlyingNetworkAndMaybeReload()
+            }
+
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                 if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return
-                val transport = when {
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkType.WIFI
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkType.MOBILE
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkType.ETHERNET
-                    else -> NetworkType.NONE
+                refreshUnderlyingNetworkAndMaybeReload()
+            }
+
+            override fun onLost(network: Network) {
+                if (network == lastUnderlyingNetwork) {
+                    lastUnderlyingNetwork = null
                 }
-                if (transport != lastAppliedNetwork && _isRunning.value) {
-                    scope.launch { rebuildTunnel() }
-                }
+                refreshUnderlyingNetworkAndMaybeReload()
             }
         }
         try {
-            cm.registerDefaultNetworkCallback(cb)
+            cm.registerNetworkCallback(request, cb)
             networkCallback = cb
         } catch (_: Throwable) {
         }
     }
 
-    private suspend fun rebuildTunnel(): Boolean {
+    private fun refreshUnderlyingNetworkAndMaybeReload() {
+        val pair = findUnderlyingNetworkPair()
+        val bestNet = pair?.first
+        val bestType = pair?.second ?: NetworkType.NONE
+        if (bestNet != lastUnderlyingNetwork) {
+            updateUnderlyingNetwork(bestNet)
+        }
+        if (bestType != lastAppliedNetwork && _isRunning.value) {
+            scope.launch { rebuildTunnel() }
+        }
+    }
+
+    private fun updateUnderlyingNetwork(network: Network?) {
+        lastUnderlyingNetwork = network
+        try {
+            setUnderlyingNetworks(if (network != null) arrayOf(network) else null)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private suspend fun rebuildTunnel(): Boolean = tunnelMutex.withLock {
         return try {
             val db = MtvoxDatabase.getInstance(applicationContext)
             val prefs = MtvoxPreferences(applicationContext).preferencesFlow.first()
             val mode = prefs.firewallMode
             val rules = db.firewallRuleDao().getAll()
-            val apps = db.installedAppDao().getAll().map { it.packageName }
-            val activeNetwork = detectUnderlyingNetwork()
+            val apps = (db.installedAppDao().getAll().map { it.packageName } + rules.map { it.packageName }).distinct()
+            val underlyingPair = findUnderlyingNetworkPair()
+            val underlyingNetwork = underlyingPair?.first
+            val activeNetwork = underlyingPair?.second ?: NetworkType.NONE
             lastAppliedNetwork = activeNetwork
 
-            val selection = FirewallPolicyResolver.resolveTunnelSelection(
+            val candidateBlockedPackages = FirewallPolicyResolver.resolveBlockedPackages(
                 allPackages = apps,
                 rules = rules,
                 mode = mode,
@@ -155,7 +195,7 @@ class MtvoxVpnService : VpnService() {
                 selfPackage = packageName
             )
 
-            // Close existing descriptor safely before recreating
+            // Close existing reader before recreating the TUN descriptor
             stopReaderLoop()
             val old = vpnInterface
             vpnInterface = null
@@ -163,46 +203,50 @@ class MtvoxVpnService : VpnService() {
             val builder = Builder()
                 .setSession("MTVOX Local Firewall")
                 .setMtu(1500)
-                // Local-only sinkhole addresses for IPv4 and IPv6
-                .addAddress("10.215.173.1", 30)
-                .addRoute("0.0.0.0", 0)
-                .addAddress("fd00:1:fd00:1:fd00:1:fd00:1", 128)
-                .addRoute("::", 0)
-                .addDnsServer("10.215.173.2")
+                .addAddress(SINKHOLE_IPV4_CLIENT, 30)
+                .addAddress(SINKHOLE_IPV6_CLIENT, 128)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 builder.setMetered(false)
             }
+            if (underlyingNetwork != null) {
+                builder.setUnderlyingNetworks(arrayOf(underlyingNetwork))
+            }
 
-            if (selection.useAllowListMode) {
-                // Allowlist: exempt allowed apps (plus self) from the local sinkhole
-                selection.packages.forEach { pkg ->
-                    try {
-                        builder.addDisallowedApplication(pkg)
-                    } catch (_: Throwable) {
-                    }
+            // BOTH Blocklist and Allowlist modes use addAllowedApplication() exclusively for
+            // verified user/app UIDs (>= FIRST_APPLICATION_UID). This ensures Android/OEM
+            // Wi-Fi validation, captive portal, DNS, and system services are NEVER routed
+            // into the local sinkhole — even on Android 11+ without QUERY_ALL_PACKAGES.
+            val pm = packageManager
+            var addedBlocked = 0
+            for (pkg in candidateBlockedPackages) {
+                if (FirewallPolicyResolver.isProtectedPackage(pkg, packageName)) continue
+                val safeToBlock = try {
+                    val ai = pm.getApplicationInfo(pkg, 0)
+                    ai.uid >= Process.FIRST_APPLICATION_UID
+                } catch (_: Throwable) {
+                    false
                 }
-                _blockedCount.value = (apps.size - selection.packages.size).coerceAtLeast(0)
+                if (!safeToBlock) continue
+                try {
+                    builder.addAllowedApplication(pkg)
+                    addedBlocked++
+                } catch (_: Throwable) {
+                }
+            }
+
+            val routeAllTraffic = addedBlocked > 0
+            val effectiveBlockedCount = addedBlocked
+
+            if (routeAllTraffic) {
+                // Only route internet traffic for the exact blocked apps listed above.
+                builder.addRoute("0.0.0.0", 0)
+                builder.addRoute("::", 0)
             } else {
-                // Blocklist: capture ONLY blocked apps into the sinkhole
-                if (selection.packages.isEmpty()) {
-                    // Nothing blocked right now — route a dummy disallowed state (self only allowed? No, keep self out)
-                    // Only capture non-existent? Instead, add our own dummy sinkhole filter via disallowing all installed apps
-                    apps.forEach { pkg ->
-                        try {
-                            builder.addDisallowedApplication(pkg)
-                        } catch (_: Throwable) {
-                        }
-                    }
-                } else {
-                    selection.packages.forEach { pkg ->
-                        try {
-                            builder.addAllowedApplication(pkg)
-                        } catch (_: Throwable) {
-                        }
-                    }
-                }
-                _blockedCount.value = selection.packages.size
+                // Standby safe mode: NO 0.0.0.0/0, NO ::/0, NO dead DNS server!
+                // Zero real device traffic enters the TUN; Wi-Fi & Mobile remain 100% native & validated.
+                builder.addRoute(SINKHOLE_IPV4_DUMMY, 32)
+                builder.addRoute(SINKHOLE_IPV6_DUMMY, 128)
             }
 
             val pfd = builder.establish()
@@ -214,6 +258,13 @@ class MtvoxVpnService : VpnService() {
             }
 
             vpnInterface = pfd
+            lastUnderlyingNetwork = underlyingNetwork
+            try {
+                setUnderlyingNetworks(if (underlyingNetwork != null) arrayOf(underlyingNetwork) else null)
+            } catch (_: Throwable) {
+            }
+
+            _blockedCount.value = effectiveBlockedCount
             _isRunning.value = true
             _lastError.value = null
             _activeNetworkState.value = activeNetwork
@@ -221,11 +272,12 @@ class MtvoxVpnService : VpnService() {
             scheduleInServiceBoundary(rules)
             FirewallScheduleWorker.scheduleNext(applicationContext)
 
+            val standbyNote = if (!routeAllTraffic) ", standby" else ""
             db.networkEventDao().insertEvent(
                 NetworkEventEntity(
                     eventType = "FIREWALL_STATE",
                     networkType = activeNetwork.key,
-                    details = "Local firewall active (${mode.key}, ${_blockedCount.value} app(s) restricted)"
+                    details = "Local firewall active (${mode.key}, $effectiveBlockedCount app(s) restricted$standbyNote)"
                 )
             )
             true
@@ -336,26 +388,44 @@ class MtvoxVpnService : VpnService() {
         scheduleTimerJob = null
     }
 
-    private fun detectUnderlyingNetwork(): NetworkType {
+    private fun transportFromCaps(caps: NetworkCapabilities): NetworkType = when {
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkType.WIFI
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkType.MOBILE
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkType.ETHERNET
+        else -> NetworkType.NONE
+    }
+
+    private fun findUnderlyingNetworkPair(): Pair<Network, NetworkType>? {
         return try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             @Suppress("DEPRECATION")
             val networks = cm.allNetworks
+            var validatedFallback: Pair<Network, NetworkType>? = null
+            var unvalidatedFallback: Pair<Network, NetworkType>? = null
             for (net in networks) {
                 val caps = cm.getNetworkCapabilities(net) ?: continue
                 if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
-                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return NetworkType.WIFI
-                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return NetworkType.MOBILE
-                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return NetworkType.ETHERNET
+                if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue
+                val type = transportFromCaps(caps)
+                if (type == NetworkType.NONE) continue
+                if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                    if (type == NetworkType.WIFI) {
+                        return net to type
+                    }
+                    if (validatedFallback == null) {
+                        validatedFallback = net to type
+                    }
+                } else if (unvalidatedFallback == null || type == NetworkType.WIFI) {
+                    unvalidatedFallback = net to type
+                }
             }
-            NetworkType.NONE
+            validatedFallback ?: unvalidatedFallback
         } catch (_: Throwable) {
-            NetworkType.NONE
+            null
         }
     }
 
     override fun onRevoke() {
-        // Another VPN app claimed the system VPN slot
         scope.launch {
             val db = MtvoxDatabase.getInstance(applicationContext)
             db.networkEventDao().insertEvent(
@@ -393,6 +463,11 @@ class MtvoxVpnService : VpnService() {
         } catch (_: Throwable) {
         }
         networkCallback = null
+        lastUnderlyingNetwork = null
+        try {
+            setUnderlyingNetworks(null)
+        } catch (_: Throwable) {
+        }
         try {
             vpnInterface?.close()
         } catch (_: Throwable) {
@@ -414,6 +489,11 @@ class MtvoxVpnService : VpnService() {
         const val ACTION_STOP = "com.aistudio.mtvox.dataguard.FIREWALL_STOP"
         const val ACTION_RELOAD = "com.aistudio.mtvox.dataguard.FIREWALL_RELOAD"
         private const val NOTIFICATION_ID = 4101
+
+        private const val SINKHOLE_IPV4_CLIENT = "10.215.173.1"
+        private const val SINKHOLE_IPV4_DUMMY = "10.215.173.2"
+        private const val SINKHOLE_IPV6_CLIENT = "fd00:1:fd00:1:fd00:1:fd00:1"
+        private const val SINKHOLE_IPV6_DUMMY = "fd00:1:fd00:1:fd00:1:fd00:2"
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()

@@ -16,6 +16,7 @@ data class UserPreferences(
     val language: AppLanguage = AppLanguage.ARABIC,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val onboardingCompleted: Boolean = false,
+    val permissionSetupCompleted: Boolean = false,
     val firewallEnabled: Boolean = false,
     val firewallMode: FirewallMode = FirewallMode.BLOCKLIST,
     val dailyAlertLimitBytes: Long = 0L,
@@ -35,6 +36,7 @@ class MtvoxPreferences(private val context: Context) {
         val LANGUAGE = stringPreferencesKey("language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val PERMISSION_SETUP_DONE = booleanPreferencesKey("permission_setup_done")
         val FIREWALL_ENABLED = booleanPreferencesKey("firewall_enabled")
         val FIREWALL_MODE = stringPreferencesKey("firewall_mode")
         val DAILY_LIMIT_BYTES = longPreferencesKey("daily_limit_bytes")
@@ -53,6 +55,7 @@ class MtvoxPreferences(private val context: Context) {
             language = AppLanguage.fromCode(p[Keys.LANGUAGE]),
             themeMode = ThemeMode.fromKey(p[Keys.THEME_MODE]),
             onboardingCompleted = p[Keys.ONBOARDING_DONE] ?: false,
+            permissionSetupCompleted = p[Keys.PERMISSION_SETUP_DONE] ?: false,
             firewallEnabled = p[Keys.FIREWALL_ENABLED] ?: false,
             firewallMode = FirewallMode.fromKey(p[Keys.FIREWALL_MODE]),
             dailyAlertLimitBytes = p[Keys.DAILY_LIMIT_BYTES] ?: 0L,
@@ -77,6 +80,10 @@ class MtvoxPreferences(private val context: Context) {
 
     suspend fun setOnboardingCompleted(done: Boolean) {
         context.mtvoxDataStore.edit { it[Keys.ONBOARDING_DONE] = done }
+    }
+
+    suspend fun setPermissionSetupCompleted(done: Boolean) {
+        context.mtvoxDataStore.edit { it[Keys.PERMISSION_SETUP_DONE] = done }
     }
 
     suspend fun setFirewallEnabled(enabled: Boolean) {
