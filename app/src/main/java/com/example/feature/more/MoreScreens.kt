@@ -70,7 +70,7 @@ fun MoreHubScreen(
             )
             Spacer(Modifier.height(6.dp))
         }
-        item { MoreRow(Icons.Rounded.Speed, tr("أدوات الشبكة", "Network Tools"), tr("اختبار السرعة وقياس Ping والاستقرار", "Speed test, Ping & latency"), onOpenTools) }
+        item { MoreRow(Icons.Rounded.Speed, tr("أدوات الشبكة", "Network Tools"), tr("اختبار سرعة الإنترنت", "Internet speed test"), onOpenTools) }
         item { MoreRow(Icons.Rounded.Analytics, tr("التحليلات والتقارير", "Analytics & Reports"), tr("تصدير PDF وCSV وتقارير الاستهلاك", "Export PDF/CSV & usage reports"), onOpenAnalytics) }
         item {
             MoreRow(
@@ -689,14 +689,34 @@ fun SettingsScreen(viewModel: MtvoxViewModel, onBack: () -> Unit) {
                 MtvoxCard {
                     Text(tr("المزامنة والتنبيه اليومي", "Background Sync & Daily Limit"), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(15, 30, 60).forEach { mins ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            360 to tr("كل 6 ساعات", "Every 6h"),
+                            720 to tr("كل 12 ساعة", "Every 12h"),
+                            1440 to tr("كل 24 ساعة", "Every 24h")
+                        ).forEach { (mins, lbl) ->
                             FilterChip(
                                 selected = prefs.monitoringIntervalMinutes == mins,
                                 onClick = { viewModel.setSyncIntervalMinutes(mins) },
-                                label = { Text(tr("كل $mins د", "${mins}m")) }
+                                label = { Text(lbl) }
                             )
                         }
+                    }
+                    if (prefs.monitoringIntervalMinutes == 720) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            tr(
+                                "يتم التحديث تلقائياً كل 12 ساعة (مثال: 6:00 م و6:00 ص).",
+                                "Updates automatically every 12 hours (e.g. 6:00 PM & 6:00 AM)."
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -796,8 +816,8 @@ fun SettingsScreen(viewModel: MtvoxViewModel, onBack: () -> Unit) {
                                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                                     Text(
                                         tr(
-                                            "1. المعالجة المحلية فقط: تُحفظ جميع إحصائيات استهلاك الإنترنت، الباقات، التنبيهات، وقواعد جدار الحماية داخل قاعدة بيانات محلية على جهازك فقط.\n\n2. لا خوادم خارجية: لا يرسل التطبيق قائمة تطبيقاتك أو سجل التصفح أو كلمات المرور إلى أي خادم خارجي، ولا يستخدم حساب مستخدم أو تتبع إعلاني.\n\n3. جدار الحماية المحلي: يستخدم التطبيق Android VpnService فقط لعزل التطبيقات التي تختار حظرها داخل الجهاز، دون توجيه حركة الإنترنت إلى خادم VPN خارجي.\n\n4. تحكم المستخدم: يمكنك مسح السجل المحلي في أي وقت، أو إزالة صلاحية Usage Access أو VPN من إعدادات Android.",
-                                            "1. On-device processing only: All usage statistics, plans, alerts, and firewall rules are stored strictly in a local SQLite/Room database on your device.\n\n2. Zero external servers: MTVOX never uploads your installed app list, browsing content, or credentials, and uses no accounts or ad tracking.\n\n3. Local Firewall VPN: Android VpnService is used strictly on-device to drop traffic for blocked apps without forwarding traffic to any remote VPN server.\n\n4. User control: You can clear local history anytime or revoke Usage Access / VPN consent from Android Settings."
+                                            "1. المعالجة المحلية فقط: تُحفظ جميع إحصائيات استهلاك الإنترنت، الباقات، التنبيهات، وقواعد جدار الحماية داخل قاعدة بيانات محلية على جهازك فقط.\n\n2. لا خوادم خارجية: لا يرسل التطبيق قائمة تطبيقاتك أو سجل التصفح أو كلمات المرور إلى أي خادم خارجي، ولا يستخدم حساب مستخدم أو تتبع إعلاني.\n\n3. جدار الحماية: يستخدم التطبيق Android VpnService فقط لعزل التطبيقات التي تختار حظرها داخل الجهاز، دون توجيه حركة الإنترنت إلى خادم VPN خارجي.\n\n4. تحكم المستخدم: يمكنك مسح السجل المحلي في أي وقت، أو إزالة صلاحية Usage Access أو VPN من إعدادات Android.",
+                                            "1. On-device processing only: All usage statistics, plans, alerts, and firewall rules are stored strictly in a local SQLite/Room database on your device.\n\n2. Zero external servers: MTVOX never uploads your installed app list, browsing content, or credentials, and uses no accounts or ad tracking.\n\n3. Firewall VPN: Android VpnService is used strictly on-device to drop traffic for blocked apps without forwarding traffic to any remote VPN server.\n\n4. User control: You can clear local history anytime or revoke Usage Access / VPN consent from Android Settings."
                                         ),
                                         style = MaterialTheme.typography.bodySmall
                                     )

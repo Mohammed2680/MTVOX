@@ -80,11 +80,6 @@ fun DataPlansScreen(viewModel: MtvoxViewModel) {
         ) {
             Spacer(Modifier.height(12.dp))
             Text(tr("إدارة الباقات", "Data Plans"), style = MaterialTheme.typography.headlineLarge)
-            Text(
-                tr("أنشئ باقات مستقلة لـ Wi-Fi وبيانات الهاتف مع تنبيهات ذكية.", "Create independent Wi-Fi and mobile plans with smart quota alerts."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             Spacer(Modifier.height(14.dp))
 
             if (plans.isEmpty()) {

@@ -41,16 +41,10 @@ fun NetworkToolsScreen(
     BackHandler { onBack() }
 
     val progress by viewModel.speedTestProgress.collectAsStateWithLifecycle()
-    val pingResult by viewModel.pingResult.collectAsStateWithLifecycle()
-    val testingPing by viewModel.isTestingPing.collectAsStateWithLifecycle()
-    val reachability by viewModel.reachabilityResult.collectAsStateWithLifecycle()
-    val checkingReach by viewModel.isCheckingReachability.collectAsStateWithLifecycle()
     val history by viewModel.speedTestHistory.collectAsStateWithLifecycle()
-    val events by viewModel.recentEvents.collectAsStateWithLifecycle()
     val netStatus by viewModel.networkStatus.collectAsStateWithLifecycle()
 
     var showDataWarning by remember { mutableStateOf(false) }
-    var hostInput by remember { mutableStateOf("1.1.1.1") }
 
     val isTestingSpeed = progress?.phase == "PING" || progress?.phase == "DOWNLOAD" || progress?.phase == "UPLOAD"
     val fmt = remember { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()) }
@@ -170,73 +164,6 @@ fun NetworkToolsScreen(
                 }
             }
 
-            // Ping & Reachability
-            item {
-                MtvoxCard {
-                    Text(tr("اختبار Ping والاستقرار", "Ping & Latency Test"), style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = hostInput,
-                            onValueChange = { hostInput = it },
-                            label = { Text(tr("الخادم / IP", "Host / IP")) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.runPingTest(hostInput.trim().ifBlank { "1.1.1.1" })
-                            },
-                            enabled = !testingPing,
-                            modifier = Modifier.height(54.dp).testTag("run_ping_button")
-                        ) {
-                            Text(if (testingPing) "..." else "Ping")
-                        }
-                    }
-                    pingResult?.let { res ->
-                        Spacer(Modifier.height(10.dp))
-                        if (res.reachable) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                MiniSpeedStat("Avg", "${String.format(Locale.US, "%.1f", res.avgPingMs)} ms")
-                                MiniSpeedStat("Jitter", "${String.format(Locale.US, "%.1f", res.jitterMs)} ms")
-                                MiniSpeedStat("Loss", "${res.packetLossPercent}%")
-                            }
-                        } else {
-                            Text(res.error ?: tr("تعذر الوصول للخادم", "Host unreachable"), color = MtvoxThemeTokens.colors.danger, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.checkReachability()
-                        },
-                        enabled = !checkingReach,
-                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("check_reachability_button")
-                    ) {
-                        Icon(Icons.Rounded.Public, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            if (checkingReach) tr("جارٍ الفحص...", "Checking...")
-                            else tr("فحص الوصول إلى الإنترنت (HTTP 204)", "Check Internet Reachability (HTTP 204)")
-                        )
-                    }
-                    reachability?.let { (ok, ms) ->
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = if (ok) {
-                                tr("الخادم الخارجي متاح (${String.format(Locale.US, "%.0f", ms)} ms)", "External server reachable (${String.format(Locale.US, "%.0f", ms)} ms)")
-                            } else {
-                                tr("تعذر الوصول إلى الخادم الخارجي", "External server unreachable")
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (ok) MtvoxThemeTokens.colors.mobile else MtvoxThemeTokens.colors.danger
-                        )
-                    }
-                }
-            }
-
             // Speed History Comparison Chart
             if (history.any { it.success }) {
                 item {
@@ -312,24 +239,6 @@ fun NetworkToolsScreen(
                             } else {
                                 Text(tr("فشل", "Failed"), color = MtvoxThemeTokens.colors.danger, style = MaterialTheme.typography.labelMedium)
                             }
-                        }
-                    }
-                }
-            }
-
-            // Network events & transitions log
-            if (events.isNotEmpty()) {
-                item {
-                    Text(tr("أحداث وتغيرات الشبكة", "Network Events & Outages"), style = MaterialTheme.typography.titleMedium)
-                }
-                items(events.take(10), key = { "ev_${it.id}" }) { ev ->
-                    MtvoxCard {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(ev.eventType.replace("_", " "), style = MaterialTheme.typography.labelLarge)
-                                Text(ev.details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(fmt.format(Date(ev.timestampMs)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                         }
                     }
                 }

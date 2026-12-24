@@ -37,9 +37,6 @@ import com.example.ui.MtvoxViewModel
 import com.example.ui.components.AppIconImage
 import com.example.ui.components.MtvoxCard
 import com.example.ui.theme.*
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun FirewallScreen(viewModel: MtvoxViewModel) {
@@ -51,9 +48,7 @@ fun FirewallScreen(viewModel: MtvoxViewModel) {
     val running by viewModel.isFirewallRunning.collectAsStateWithLifecycle()
     val blockedCount by viewModel.firewallBlockedCount.collectAsStateWithLifecycle()
     val lastError by viewModel.firewallError.collectAsStateWithLifecycle()
-    val logs by viewModel.firewallLogs.collectAsStateWithLifecycle()
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Rules, 1 = Logs
     var ruleFilter by remember { mutableIntStateOf(0) } // 0 = All, 1 = Restricted, 2 = Scheduled
     var search by remember { mutableStateOf("") }
     var showVpnDisclosure by remember { mutableStateOf(false) }
@@ -108,12 +103,7 @@ fun FirewallScreen(viewModel: MtvoxViewModel) {
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(12.dp))
-        Text(tr("جدار الحماية المحلي", "Local Firewall"), style = MaterialTheme.typography.headlineLarge)
-        Text(
-            tr("يتحكم باتصالات التطبيقات عبر VpnService محلي دون خادم خارجي.", "Controls app access via local on-device VpnService with no external server."),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Text(tr("جدار الحماية", "Firewall"), style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(12.dp))
 
         // Master Switch Card
@@ -236,22 +226,7 @@ fun FirewallScreen(viewModel: MtvoxViewModel) {
         }
 
         Spacer(Modifier.height(10.dp))
-        PrimaryTabRow(selectedTabIndex = selectedTab) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = { Text(tr("قواعد التطبيقات", "App Rules")) }
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = { Text(tr("سجل الحظر (${logs.size})", "Blocked Log (${logs.size})")) }
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-
-        if (selectedTab == 0) {
-            Row(
+        Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -354,48 +329,6 @@ fun FirewallScreen(viewModel: MtvoxViewModel) {
                     )
                 }
             }
-        } else {
-            val fmt = remember { SimpleDateFormat("HH:mm:ss  d/M", Locale.US) }
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
-                if (logs.isEmpty()) {
-                    item {
-                        MtvoxCard {
-                            Text(
-                                tr(
-                                    "لا توجد محاولات اتصال محظورة مسجّلة حتى الآن.",
-                                    "No blocked packet attempts recorded yet."
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                } else {
-                    items(logs, key = { it.id }) { event ->
-                        MtvoxCard {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(event.details, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                    Text(
-                                        "${event.networkType} • ${fmt.format(Date(event.timestampMs))}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Icon(Icons.Rounded.Block, null, tint = MtvoxThemeTokens.colors.danger, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
     }
 

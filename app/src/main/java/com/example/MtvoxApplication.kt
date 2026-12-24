@@ -63,7 +63,7 @@ class MtvoxApplication : Application() {
             val savedInterval = try {
                 container.preferences.preferencesFlow.first().monitoringIntervalMinutes
             } catch (_: Throwable) {
-                15
+                720
             }
             UsageSyncWorker.schedule(this@MtvoxApplication, savedInterval)
             try {

@@ -321,10 +321,7 @@ fun DashboardScreen(
                     }
                 } else {
                     Text(
-                        text = tr(
-                            "أنشئ باقات مستقلة لـ Wi-Fi وبيانات الهاتف لتصلك تنبيهات ذكية قبل النفاد.",
-                            "Create separate Wi-Fi and mobile plans to get smart alerts before running out."
-                        ),
+                        text = tr("اضغط لإضافة باقة جديدة.", "Tap to add a new plan."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
