@@ -3,6 +3,7 @@ package com.example.service.monitoring
 import android.content.Context
 import androidx.work.*
 import com.example.MtvoxApplication
+import com.example.service.firewall.FirewallScheduleWorker
 import java.util.concurrent.TimeUnit
 
 class UsageSyncWorker(
@@ -15,6 +16,7 @@ class UsageSyncWorker(
             val container = (applicationContext as MtvoxApplication).container
             container.usageRepository.syncUsage(daysBack = 14)
             container.alertEvaluator.evaluateAll()
+            FirewallScheduleWorker.scheduleNext(applicationContext)
             Result.success()
         } catch (_: Throwable) {
             Result.retry()

@@ -14,13 +14,16 @@ import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.core.common.CycleCalculator
 import com.example.core.database.MtvoxDatabase
+import com.example.core.database.entity.FirewallRuleEntity
 import com.example.core.database.entity.NetworkEventEntity
 import com.example.core.preferences.MtvoxPreferences
 import com.example.domain.model.FirewallMode
 import com.example.domain.model.NetworkType
 import com.example.service.monitoring.AlertNotifier
 import kotlinx.coroutines.*
+import java.util.Calendar
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +47,7 @@ class MtvoxVpnService : VpnService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var vpnInterface: ParcelFileDescriptor? = null
     private var readerJob: Job? = null
+    private var scheduleTimerJob: Job? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var lastAppliedNetwork: NetworkType = NetworkType.NONE
     private val blockedLogThrottle = ConcurrentHashMap<String, Long>()
@@ -214,6 +218,8 @@ class MtvoxVpnService : VpnService() {
             _lastError.value = null
             _activeNetworkState.value = activeNetwork
             startSinkholeReader(pfd, db)
+            scheduleInServiceBoundary(rules)
+            FirewallScheduleWorker.scheduleNext(applicationContext)
 
             db.networkEventDao().insertEvent(
                 NetworkEventEntity(
@@ -303,9 +309,31 @@ class MtvoxVpnService : VpnService() {
         }
     }
 
+    private fun scheduleInServiceBoundary(rules: List<FirewallRuleEntity>) {
+        scheduleTimerJob?.cancel()
+        scheduleTimerJob = null
+        val windows = rules
+            .filter { it.scheduleEnabled }
+            .map { it.scheduleStartMinutes to it.scheduleEndMinutes }
+        val minutesUntil = CycleCalculator.minutesUntilNextScheduleTransition(
+            nowMinutesOfDay = FirewallPolicyResolver.currentMinutesOfDay(),
+            windows = windows
+        ) ?: return
+        val currentSeconds = Calendar.getInstance().get(Calendar.SECOND)
+        val delayMs = (minutesUntil * 60_000L - currentSeconds * 1_000L + 1_500L).coerceAtLeast(2_000L)
+        scheduleTimerJob = scope.launch {
+            delay(delayMs)
+            if (_isRunning.value) {
+                rebuildTunnel()
+            }
+        }
+    }
+
     private fun stopReaderLoop() {
         readerJob?.cancel()
         readerJob = null
+        scheduleTimerJob?.cancel()
+        scheduleTimerJob = null
     }
 
     private fun detectUnderlyingNetwork(): NetworkType {

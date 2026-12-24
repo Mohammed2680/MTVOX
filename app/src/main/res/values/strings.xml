@@ -11,6 +11,8 @@
     <string name="firewall_error_establish">Unable to start local VPN interface. Check if another VPN is active.</string>
     <string name="alert_vpn_conflict_title">Firewall Paused — VPN Conflict</string>
     <string name="alert_vpn_conflict_body">Another VPN app became active. Android allows only one active VPN service per user.</string>
+    <string name="alert_firewall_reboot_title">Firewall Ready to Resume</string>
+    <string name="alert_firewall_reboot_body">Device restarted. Open MTVOX if you want to resume the local firewall.</string>
     <string name="alert_quota_title">%1$s reached %2$d%%</string>
     <string name="alert_quota_body">Used %1$s of %2$s in the current billing cycle.</string>
     <string name="alert_daily_title">Daily Data Limit Reached</string>

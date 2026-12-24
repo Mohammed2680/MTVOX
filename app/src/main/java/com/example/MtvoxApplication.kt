@@ -14,8 +14,14 @@ import com.example.data.repository.DataPlanRepository
 import com.example.data.repository.FirewallRepository
 import com.example.data.repository.UsageRepository
 import com.example.domain.usecase.EvaluateSmartAlertsUseCase
+import com.example.service.firewall.FirewallScheduleWorker
 import com.example.service.monitoring.AlertNotifier
 import com.example.service.monitoring.UsageSyncWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class AppContainer(context: Context) {
     val database: MtvoxDatabase = MtvoxDatabase.getInstance(context)
@@ -47,10 +53,23 @@ class MtvoxApplication : Application() {
     lateinit var container: AppContainer
         private set
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
         AlertNotifier.ensureChannels(this)
-        UsageSyncWorker.schedule(this, 15)
+        appScope.launch {
+            val savedInterval = try {
+                container.preferences.preferencesFlow.first().monitoringIntervalMinutes
+            } catch (_: Throwable) {
+                15
+            }
+            UsageSyncWorker.schedule(this@MtvoxApplication, savedInterval)
+            try {
+                FirewallScheduleWorker.scheduleNext(this@MtvoxApplication)
+            } catch (_: Throwable) {
+            }
+        }
     }
 }

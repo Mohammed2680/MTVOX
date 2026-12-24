@@ -11,6 +11,8 @@
     <string name="firewall_error_establish">تعذر تشغيل واجهة VPN المحلية. تحقق من عدم تشغيل تطبيق VPN آخر.</string>
     <string name="alert_vpn_conflict_title">تم إيقاف جدار الحماية — تعارض VPN</string>
     <string name="alert_vpn_conflict_body">تم تفعيل تطبيق VPN آخر. يسمح Android بخدمة VPN نشطة واحدة فقط لكل مستخدم.</string>
+    <string name="alert_firewall_reboot_title">جدار الحماية جاهز للاستئناف</string>
+    <string name="alert_firewall_reboot_body">تمت إعادة تشغيل الجهاز. افتح MTVOX لاستئناف جدار الحماية المحلي إذا لزم الأمر.</string>
     <string name="alert_quota_title">وصلت باقة %1$s إلى %2$d%%</string>
     <string name="alert_quota_body">تم استهلاك %1$s من أصل %2$s في الدورة الحالية.</string>
     <string name="alert_daily_title">تجاوز الحد اليومي للبيانات</string>

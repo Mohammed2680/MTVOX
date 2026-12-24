@@ -147,4 +147,29 @@ object CycleCalculator {
             now >= start || now < end
         }
     }
+
+    /**
+     * Returns minutes (1..1440) until the earliest upcoming start or end boundary
+     * among the provided (startMinutes, endMinutes) schedule windows, or null if none.
+     */
+    fun minutesUntilNextScheduleTransition(
+        nowMinutesOfDay: Int,
+        windows: List<Pair<Int, Int>>
+    ): Int? {
+        if (windows.isEmpty()) return null
+        val now = ((nowMinutesOfDay % 1440) + 1440) % 1440
+        var minDelta = Int.MAX_VALUE
+        for ((rawStart, rawEnd) in windows) {
+            val start = ((rawStart % 1440) + 1440) % 1440
+            val end = ((rawEnd % 1440) + 1440) % 1440
+            if (start == end) continue // always-on window has no transition
+            for (boundary in intArrayOf(start, end)) {
+                val rawDelta = (boundary - now + 1440) % 1440
+                val delta = if (rawDelta == 0) 1440 else rawDelta
+                if (delta < minDelta) minDelta = delta
+            }
+        }
+        return if (minDelta == Int.MAX_VALUE) null else minDelta
+    }
 }
+

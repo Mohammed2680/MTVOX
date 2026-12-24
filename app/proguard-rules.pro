@@ -1,21 +1,30 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# MTVOX Release / R8 Rules
+# Preserve stack trace line numbers safely for crash diagnostics
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Room Database entities, DAOs, and generated implementations
+-keep class com.example.core.database.** { *; }
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Local VPN Service, Boot receiver, and WorkManager workers
+-keep class com.example.service.firewall.MtvoxVpnService { *; }
+-keep class com.example.service.firewall.FirewallScheduleWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class com.example.service.monitoring.UsageSyncWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class com.example.service.monitoring.BootCompletedReceiver { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep domain enums referenced by serialized keys
+-keepclassmembers enum com.example.domain.model.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+# DataStore Preferences / Coroutines
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn org.checkerframework.**
