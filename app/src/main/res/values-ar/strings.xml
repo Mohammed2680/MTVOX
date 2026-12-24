@@ -1,0 +1,63 @@
+<resources>
+    <string name="app_name">MTVOX</string>
+    <string name="brand_tagline">مدير استهلاك الإنترنت المتقدم</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_alerts">تنبيهات الباقة والاستهلاك</string>
+    <string name="notif_channel_service">خدمة جدار الحماية المحلي</string>
+    <string name="notif_channel_network">أحداث الشبكة</string>
+    <string name="firewall_notif_title">جدار الحماية المحلي MTVOX نشط</string>
+    <string name="firewall_notif_text">يتم التحكم باتصالات التطبيقات محلياً دون خادم VPN خارجي.</string>
+    <string name="firewall_error_establish">تعذر تشغيل واجهة VPN المحلية. تحقق من عدم تشغيل تطبيق VPN آخر.</string>
+    <string name="alert_vpn_conflict_title">تم إيقاف جدار الحماية — تعارض VPN</string>
+    <string name="alert_vpn_conflict_body">تم تفعيل تطبيق VPN آخر. يسمح Android بخدمة VPN نشطة واحدة فقط لكل مستخدم.</string>
+    <string name="alert_quota_title">وصلت باقة %1$s إلى %2$d%%</string>
+    <string name="alert_quota_body">تم استهلاك %1$s من أصل %2$s في الدورة الحالية.</string>
+    <string name="alert_daily_title">تجاوز الحد اليومي للبيانات</string>
+    <string name="alert_daily_body">استهلاك اليوم (%1$s) تجاوز الحد التنبيهي اليومي (%2$s).</string>
+
+    <!-- Navigation -->
+    <string name="nav_dashboard">الرئيسية</string>
+    <string name="nav_apps">التطبيقات</string>
+    <string name="nav_firewall">الحماية</string>
+    <string name="nav_plans">الباقات</string>
+    <string name="nav_more">المزيد</string>
+    <string name="nav_tools">الأدوات</string>
+    <string name="nav_analytics">التقارير</string>
+    <string name="nav_notifications">التنبيهات</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="nav_permissions">الصلاحيات</string>
+
+    <!-- Common Actions -->
+    <string name="action_stop">إيقاف</string>
+    <string name="action_start">تشغيل</string>
+    <string name="action_save">حفظ</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_edit">تعديل</string>
+    <string name="action_reset">إعادة تعيين</string>
+    <string name="action_pause">إيقاف مؤقت</string>
+    <string name="action_resume">استئناف</string>
+    <string name="action_refresh">تحديث</string>
+    <string name="action_grant">منح الصلاحية</string>
+    <string name="action_open_settings">فتح الإعدادات</string>
+    <string name="action_skip">تخطي</string>
+    <string name="action_next">التالي</string>
+    <string name="action_get_started">ابدأ الآن</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_export_pdf">تصدير PDF</string>
+    <string name="action_export_csv">تصدير CSV</string>
+    <string name="action_mark_all_read">تحديد الكل كمقروء</string>
+    <string name="action_clear_all">مسح الكل</string>
+
+    <!-- Network Filters -->
+    <string name="filter_all">الكل</string>
+    <string name="filter_wifi">Wi-Fi</string>
+    <string name="filter_mobile">البيانات</string>
+    <string name="status_connected">متصل</string>
+    <string name="status_offline">غير متصل</string>
+    <string name="status_metered">محدودة</string>
+    <string name="status_vpn_active">VPN محلي</string>
+    <string name="status_foreign_vpn">VPN آخر نشط</string>
+    <string name="data_unavailable">الصلاحية أو البيانات غير متاحة</string>
+</resources>

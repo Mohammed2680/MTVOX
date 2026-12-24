@@ -1,0 +1,6 @@
+{
+  "name": "MTVOX",
+  "description": "Advanced local-first Android internet usage manager, data plan tracker, network diagnostics suite, and VpnService per-app firewall with Arabic (RTL) and English support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
